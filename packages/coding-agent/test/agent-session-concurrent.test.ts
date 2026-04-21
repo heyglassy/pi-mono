@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AgentSession } from "../src/core/agent-session.js";
 import { AuthStorage } from "../src/core/auth-storage.js";
 import { ModelRegistry } from "../src/core/model-registry.js";
-import { DefaultSessionManager } from "../src/core/session-manager.js";
+import { SessionManager } from "../src/core/session-manager.js";
 import { SettingsManager } from "../src/core/settings-manager.js";
 import type { BuildSystemPromptOptions } from "../src/core/system-prompt.js";
 import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.js";
@@ -108,7 +108,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		});
 
-		const sessionManager = DefaultSessionManager.inMemory();
+		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = ModelRegistry.create(authStorage, tempDir);
@@ -233,7 +233,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		});
 
-		const sessionManager = DefaultSessionManager.inMemory();
+		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = ModelRegistry.create(authStorage, tempDir);
@@ -311,7 +311,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		});
 
-		const sessionManager = DefaultSessionManager.inMemory();
+		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = ModelRegistry.create(authStorage, tempDir);
@@ -417,7 +417,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		});
 
-		const sessionManager = DefaultSessionManager.inMemory();
+		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = ModelRegistry.create(authStorage, tempDir);
@@ -559,7 +559,7 @@ describe("AgentSession concurrent prompt guard", () => {
 			},
 		});
 
-		const sessionManager = DefaultSessionManager.inMemory();
+		const sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		const modelRegistry = ModelRegistry.create(authStorage, tempDir);

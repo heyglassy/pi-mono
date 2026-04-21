@@ -25,7 +25,7 @@ export type RpcCommand =
 	| { id?: string; type: "steer"; message: string; images?: ImageContent[] }
 	| { id?: string; type: "follow_up"; message: string; images?: ImageContent[] }
 	| { id?: string; type: "abort" }
-	| { id?: string; type: "new_session"; parentSession?: string }
+	| { id?: string; type: "new_session"; parentSessionRef?: string }
 
 	// State
 	| { id?: string; type: "get_state" }
@@ -74,7 +74,7 @@ export type RpcCommand =
 	| { id?: string; type: "export_html"; outputPath?: string }
 	| { id?: string; type: "export_jsonl"; outputPath?: string }
 	| { id?: string; type: "reload" }
-	| { id?: string; type: "switch_session"; sessionPath: string; cwdOverride?: string }
+	| { id?: string; type: "switch_session"; sessionRef: string; cwdOverride?: string }
 	| { id?: string; type: "fork"; entryId: string }
 	| { id?: string; type: "clone" }
 	| {
@@ -87,7 +87,7 @@ export type RpcCommand =
 			label?: string;
 	  }
 	| { id?: string; type: "set_label"; entryId: string; label?: string }
-	| { id?: string; type: "rename_session"; sessionPath: string; name: string }
+	| { id?: string; type: "rename_session"; sessionRef: string; name: string }
 	| { id?: string; type: "get_fork_messages" }
 	| { id?: string; type: "get_last_assistant_text" }
 	| { id?: string; type: "set_session_name"; name: string }
@@ -129,7 +129,7 @@ export interface RpcSessionState {
 	isCompacting: boolean;
 	steeringMode: "all" | "one-at-a-time";
 	followUpMode: "all" | "one-at-a-time";
-	sessionFile?: string;
+	sessionRef?: string;
 	sessionId: string;
 	sessionName?: string;
 	autoCompactionEnabled: boolean;

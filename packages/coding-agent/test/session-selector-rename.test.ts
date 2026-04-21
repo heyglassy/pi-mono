@@ -13,7 +13,7 @@ async function flushPromises(): Promise<void> {
 
 function makeSession(overrides: Partial<SessionInfo> & { id: string }): SessionInfo {
 	return {
-		path: overrides.path ?? `/tmp/${overrides.id}.jsonl`,
+		sessionRef: overrides.sessionRef ?? `/tmp/${overrides.id}.jsonl`,
 		id: overrides.id,
 		cwd: overrides.cwd ?? "",
 		name: overrides.name,
@@ -106,6 +106,6 @@ describe("session selector rename", () => {
 		await flushPromises();
 
 		expect(renameSession).toHaveBeenCalledTimes(1);
-		expect(renameSession).toHaveBeenCalledWith(sessions[0]!.path, "XOld");
+		expect(renameSession).toHaveBeenCalledWith(sessions[0]!.sessionRef, "XOld");
 	});
 });

@@ -6,7 +6,7 @@ import { AuthStorage } from "../src/core/auth-storage.js";
 import { discoverAndLoadExtensions } from "../src/core/extensions/loader.js";
 import { ExtensionRunner } from "../src/core/extensions/runner.js";
 import { ModelRegistry } from "../src/core/model-registry.js";
-import { DefaultSessionManager } from "../src/core/session-manager.js";
+import { SessionManager } from "../src/core/session-manager.js";
 
 describe("Input Event", () => {
 	let tempDir: string;
@@ -28,7 +28,7 @@ describe("Input Event", () => {
 		fs.mkdirSync(extensionsDir);
 		for (let i = 0; i < extensions.length; i++) fs.writeFileSync(path.join(extensionsDir, `e${i}.ts`), extensions[i]);
 		const result = await discoverAndLoadExtensions([], tempDir, tempDir);
-		const sm = DefaultSessionManager.inMemory();
+		const sm = SessionManager.inMemory();
 		const mr = ModelRegistry.create(AuthStorage.create(path.join(tempDir, "auth.json")));
 		return new ExtensionRunner(result.extensions, result.runtime, tempDir, sm, mr);
 	}

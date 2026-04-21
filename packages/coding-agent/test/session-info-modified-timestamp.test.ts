@@ -3,12 +3,11 @@ import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { SessionHeader } from "../src/core/session-manager.js";
 import { DefaultSessionManager } from "../src/core/session-manager.js";
 import { initTheme } from "../src/modes/interactive/theme/theme.js";
 
 function createSessionFile(path: string): void {
-	const header: SessionHeader = {
+	const header = {
 		type: "session",
 		id: "test-session",
 		version: 3,
@@ -75,7 +74,7 @@ describe("SessionInfo.modified", () => {
 		});
 
 		const sessions = await DefaultSessionManager.list("/tmp", dirname(filePath));
-		const s = sessions.find((x) => x.path === filePath);
+		const s = sessions.find((x) => x.sessionRef === filePath);
 		expect(s).toBeDefined();
 		expect(s!.modified.getTime()).toBe(msgTime);
 		expect(s!.modified.getTime()).not.toBe(before.mtime.getTime());

@@ -4,7 +4,7 @@ import type { AgentSessionRuntimeDiagnostic, AgentSessionServices } from "./agen
 import type { SessionShutdownEvent, SessionStartEvent } from "./extensions/index.js";
 import { emitSessionShutdownEvent } from "./extensions/runner.js";
 import type { CreateAgentSessionResult } from "./sdk.js";
-import type { SessionManager } from "./session-manager.js";
+import { DefaultSessionManager, getDefaultSessionDir, SessionManager, type SessionRef } from "./session-manager.js";
 import { DefaultStateManager, type StateManager } from "./state-manager.js";
 
 /**
@@ -71,7 +71,7 @@ export class AgentSessionRuntime {
 
 	private async emitBeforeSwitch(
 		reason: "new" | "resume",
-		targetSessionFile?: string,
+		targetSessionRef?: SessionRef,
 	): Promise<{ cancelled: boolean }> {
 		const runner = this.session.extensionRunner;
 		if (!runner.hasHandlers("session_before_switch")) {
@@ -81,7 +81,7 @@ export class AgentSessionRuntime {
 		const result = await runner.emit({
 			type: "session_before_switch",
 			reason,
-			targetSessionFile,
+			targetSessionRef,
 		});
 		return { cancelled: result?.cancel === true };
 	}
@@ -103,13 +103,33 @@ export class AgentSessionRuntime {
 		return { cancelled: result?.cancel === true };
 	}
 
-	private async teardownCurrent(reason: SessionShutdownEvent["reason"], targetSessionFile?: string): Promise<void> {
+	private async teardownCurrent(reason: SessionShutdownEvent["reason"], targetSessionRef?: SessionRef): Promise<void> {
 		await emitSessionShutdownEvent(this.session.extensionRunner, {
 			type: "session_shutdown",
 			reason,
-			targetSessionFile,
+			targetSessionRef,
 		});
 		this.session.dispose();
+	}
+
+	private resolveSessionDir(): string {
+		return (
+			this._stateManager.getSessionDir(this.session.sessionManager) ??
+			getDefaultSessionDir(this.cwd, this.services.agentDir)
+		);
+	}
+
+	private resolveSessionCwd(sessionManager: SessionManager, cwdOverride?: string): string {
+		if (sessionManager instanceof DefaultSessionManager) {
+			return sessionManager.getCwd();
+		}
+		return cwdOverride ?? this.cwd;
+	}
+
+	private validateSessionCwd(sessionManager: SessionManager): void {
+		if (sessionManager instanceof DefaultSessionManager) {
+			this._stateManager.validateSessionCwd(sessionManager, this.cwd);
+		}
 	}
 
 	private async apply(result: CreateAgentSessionRuntimeResult): Promise<void> {
@@ -120,29 +140,29 @@ export class AgentSessionRuntime {
 		this._stateManager.activateCwd(result.services.cwd);
 	}
 
-	async switchSession(sessionPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
-		const beforeResult = await this.emitBeforeSwitch("resume", sessionPath);
+	async switchSession(sessionRef: SessionRef, cwdOverride?: string): Promise<{ cancelled: boolean }> {
+		const beforeResult = await this.emitBeforeSwitch("resume", sessionRef);
 		if (beforeResult.cancelled) {
 			return beforeResult;
 		}
 
-		const previousSessionFile = this.session.sessionFile;
-		const sessionManager = this._stateManager.openSession(sessionPath, { cwdOverride });
-		this._stateManager.validateSessionCwd(sessionManager, this.cwd);
-		await this.teardownCurrent("resume", sessionManager.getSessionFile());
+		const previousSessionRef = this.session.sessionRef;
+		const sessionManager = this._stateManager.openSession(sessionRef, { cwdOverride });
+		this.validateSessionCwd(sessionManager);
+		await this.teardownCurrent("resume", sessionManager.getSessionRef());
 		await this.apply(
 			await this.createRuntime({
-				cwd: sessionManager.getCwd(),
+				cwd: this.resolveSessionCwd(sessionManager, cwdOverride),
 				agentDir: this.services.agentDir,
 				sessionManager,
-				sessionStartEvent: { type: "session_start", reason: "resume", previousSessionFile },
+				sessionStartEvent: { type: "session_start", reason: "resume", previousSessionRef },
 			}),
 		);
 		return { cancelled: false };
 	}
 
 	async newSession(options?: {
-		parentSession?: string;
+		parentSessionRef?: SessionRef;
 		setup?: (sessionManager: SessionManager) => Promise<void>;
 	}): Promise<{ cancelled: boolean }> {
 		const beforeResult = await this.emitBeforeSwitch("new");
@@ -150,20 +170,21 @@ export class AgentSessionRuntime {
 			return beforeResult;
 		}
 
-		const previousSessionFile = this.session.sessionFile;
-		const sessionDir = this.session.sessionManager.getSessionDir();
-		const sessionManager = this._stateManager.createSession(this.cwd, sessionDir);
-		if (options?.parentSession) {
-			sessionManager.newSession({ parentSession: options.parentSession });
+		const previousSessionRef = this.session.sessionRef;
+		const sessionManager = this.session.sessionManager.isPersisted()
+			? this._stateManager.createSession(this.cwd, this.resolveSessionDir())
+			: SessionManager.inMemory();
+		if (options?.parentSessionRef) {
+			sessionManager.newSession({ parentSessionRef: options.parentSessionRef });
 		}
 
-		await this.teardownCurrent("new", sessionManager.getSessionFile());
+		await this.teardownCurrent("new", sessionManager.getSessionRef());
 		await this.apply(
 			await this.createRuntime({
 				cwd: this.cwd,
 				agentDir: this.services.agentDir,
 				sessionManager,
-				sessionStartEvent: { type: "session_start", reason: "new", previousSessionFile },
+				sessionStartEvent: { type: "session_start", reason: "new", previousSessionRef },
 			}),
 		);
 		if (options?.setup) {
@@ -183,23 +204,23 @@ export class AgentSessionRuntime {
 			return { cancelled: true };
 		}
 
-		const previousSessionFile = this.session.sessionFile;
+		const previousSessionRef = this.session.sessionRef;
 		const {
 			session: sessionManager,
 			cwd,
 			selectedText,
 		} = this._stateManager.forkSession(this.session.sessionManager, entryId, {
 			cwd: this.cwd,
-			sessionDir: this.session.sessionManager.getSessionDir(),
+			sessionDir: this.resolveSessionDir(),
 			position,
 		});
-		await this.teardownCurrent("fork", sessionManager.getSessionFile());
+		await this.teardownCurrent("fork", sessionManager.getSessionRef());
 		await this.apply(
 			await this.createRuntime({
 				cwd,
 				agentDir: this.services.agentDir,
 				sessionManager,
-				sessionStartEvent: { type: "session_start", reason: "fork", previousSessionFile },
+				sessionStartEvent: { type: "session_start", reason: "fork", previousSessionRef },
 			}),
 		);
 		return { cancelled: false, selectedText };
@@ -213,23 +234,23 @@ export class AgentSessionRuntime {
 	 * @throws {MissingSessionCwdError} When the imported session cwd cannot be resolved and no override is provided.
 	 */
 	async importFromJsonl(inputPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
-		const sessionDir = this.session.sessionManager.getSessionDir();
+		const sessionDir = this.resolveSessionDir();
 		const destinationPath = join(sessionDir, basename(resolve(inputPath)));
 		const beforeResult = await this.emitBeforeSwitch("resume", destinationPath);
 		if (beforeResult.cancelled) {
 			return beforeResult;
 		}
 
-		const previousSessionFile = this.session.sessionFile;
+		const previousSessionRef = this.session.sessionRef;
 		const sessionManager = this._stateManager.importJsonl(inputPath, { sessionDir, cwdOverride });
-		this._stateManager.validateSessionCwd(sessionManager, this.cwd);
-		await this.teardownCurrent("resume", sessionManager.getSessionFile());
+		this.validateSessionCwd(sessionManager);
+		await this.teardownCurrent("resume", sessionManager.getSessionRef());
 		await this.apply(
 			await this.createRuntime({
-				cwd: sessionManager.getCwd(),
+				cwd: this.resolveSessionCwd(sessionManager, cwdOverride),
 				agentDir: this.services.agentDir,
 				sessionManager,
-				sessionStartEvent: { type: "session_start", reason: "resume", previousSessionFile },
+				sessionStartEvent: { type: "session_start", reason: "resume", previousSessionRef },
 			}),
 		);
 		return { cancelled: false };
@@ -261,8 +282,10 @@ export async function createAgentSessionRuntime(
 	},
 ): Promise<AgentSessionRuntime> {
 	const effectiveStateManager = options.stateManager ?? new DefaultStateManager();
-	effectiveStateManager.validateSessionCwd(options.sessionManager, options.cwd);
-	effectiveStateManager.activateCwd(options.sessionManager.getCwd());
+	if (options.sessionManager instanceof DefaultSessionManager) {
+		effectiveStateManager.validateSessionCwd(options.sessionManager, options.cwd);
+	}
+	effectiveStateManager.activateCwd(options.cwd);
 	const result = await createRuntime(options);
 	return new AgentSessionRuntime(
 		result.session,

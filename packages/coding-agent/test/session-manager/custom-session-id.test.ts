@@ -2,19 +2,19 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DefaultSessionManager } from "../../src/core/session-manager.js";
+import { DefaultSessionManager, SessionManager } from "../../src/core/session-manager.js";
 
 const UUID_V7_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("SessionManager.newSession with custom id", () => {
 	it("uses the provided id instead of generating one", () => {
-		const session = DefaultSessionManager.inMemory();
+		const session = SessionManager.inMemory();
 		session.newSession({ id: "my-custom-id" });
 		expect(session.getSessionId()).toBe("my-custom-id");
 	});
 
 	it("generates a UUIDv7 id when no id is provided", () => {
-		const session = DefaultSessionManager.inMemory();
+		const session = SessionManager.inMemory();
 		session.newSession();
 		const id = session.getSessionId();
 		expect(id).toBeDefined();
@@ -23,8 +23,8 @@ describe("SessionManager.newSession with custom id", () => {
 	});
 
 	it("generates a UUIDv7 id when options is provided without id", () => {
-		const session = DefaultSessionManager.inMemory();
-		session.newSession({ parentSession: "parent.jsonl" });
+		const session = SessionManager.inMemory();
+		session.newSession({ parentSessionRef: "parent.jsonl" });
 		const id = session.getSessionId();
 		expect(id).toBeDefined();
 		expect(id).not.toBe("");
@@ -32,7 +32,7 @@ describe("SessionManager.newSession with custom id", () => {
 	});
 
 	it("includes the custom id in the session header", () => {
-		const session = DefaultSessionManager.inMemory();
+		const session = SessionManager.inMemory();
 		session.newSession({ id: "header-test-id" });
 
 		const header = session.getHeader();
@@ -41,13 +41,13 @@ describe("SessionManager.newSession with custom id", () => {
 	});
 
 	it("generates a UUIDv7 id when constructed without an explicit id", () => {
-		const session = DefaultSessionManager.inMemory();
+		const session = SessionManager.inMemory();
 		expect(session.getSessionId()).toMatch(UUID_V7_RE);
 		expect(session.getHeader()!.id).toBe(session.getSessionId());
 	});
 
 	it("generates a UUIDv7 id when creating a branched session", () => {
-		const session = DefaultSessionManager.inMemory();
+		const session = SessionManager.inMemory();
 		const firstId = session.appendMessage({
 			role: "user",
 			content: [{ type: "text", text: "hello" }],
@@ -104,6 +104,6 @@ describe("SessionManager.newSession with custom id", () => {
 		const header = forked.getHeader();
 		expect(header).not.toBeNull();
 		expect(header!.id).toMatch(UUID_V7_RE);
-		expect(header!.parentSession).toBe(sourcePath);
+		expect(header!.parentSessionRef).toBe(sourcePath);
 	});
 });

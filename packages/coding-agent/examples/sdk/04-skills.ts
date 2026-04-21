@@ -9,8 +9,8 @@ import {
 	createAgentSession,
 	createSyntheticSourceInfo,
 	DefaultResourceLoader,
-	DefaultSessionManager,
 	getAgentDir,
+	SessionManager,
 	type Skill,
 } from "@mariozechner/pi-coding-agent";
 
@@ -50,7 +50,7 @@ if (diagnostics.length > 0) {
 
 await createAgentSession({
 	resourceLoader: loader,
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
 
 console.log("Session created with filtered skills");

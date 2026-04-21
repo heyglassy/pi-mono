@@ -45,7 +45,7 @@ describe("session cwd handling", () => {
 		const sessionManager = DefaultSessionManager.open(sessionFile);
 		const issue = getMissingSessionCwdIssue(sessionManager, fallbackCwd);
 		expect(issue).toEqual({
-			sessionFile: sessionManager.getSessionFile(),
+			sessionRef: sessionManager.getSessionRef(),
 			sessionCwd: missingCwd,
 			fallbackCwd,
 		});

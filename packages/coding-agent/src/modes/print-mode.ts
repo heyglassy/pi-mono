@@ -92,8 +92,8 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 					});
 					return { cancelled: result.cancelled };
 				},
-				switchSession: async (sessionPath) => {
-					const result = await runtimeHost.switchSession(sessionPath);
+				switchSession: async (sessionRef) => {
+					const result = await runtimeHost.switchSession(sessionRef);
 					if (!result.cancelled) {
 						await rebindSession();
 					}

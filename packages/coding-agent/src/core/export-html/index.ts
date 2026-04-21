@@ -238,11 +238,8 @@ export async function exportSessionToHtml(
 ): Promise<string> {
 	const opts: ExportOptions = typeof options === "string" ? { outputPath: options } : options || {};
 
-	const sessionFile = sm.getSessionFile();
-	if (!sessionFile) {
-		throw new Error("Cannot export in-memory session to HTML");
-	}
-	if (!existsSync(sessionFile)) {
+	const sessionRef = sm.getSessionRef();
+	if (sessionRef && !existsSync(sessionRef)) {
 		throw new Error("Nothing to export yet - start a conversation first");
 	}
 
@@ -271,7 +268,9 @@ export async function exportSessionToHtml(
 
 	let outputPath = opts.outputPath;
 	if (!outputPath) {
-		const sessionBasename = basename(sessionFile, ".jsonl");
+		const sessionBasename = sessionRef
+			? basename(sessionRef, ".jsonl")
+			: new Date().toISOString().replace(/[:.]/g, "-");
 		outputPath = `${APP_NAME}-session-${sessionBasename}.html`;
 	}
 

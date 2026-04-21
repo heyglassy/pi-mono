@@ -9,9 +9,9 @@ import {
 	AuthStorage,
 	createAgentSession,
 	createExtensionRuntime,
-	DefaultSessionManager,
 	ModelRegistry,
 	type ResourceLoader,
+	SessionManager,
 	SettingsManager,
 } from "@mariozechner/pi-coding-agent";
 
@@ -59,7 +59,7 @@ const { session } = await createAgentSession({
 	modelRegistry,
 	resourceLoader,
 	tools: ["read", "bash"],
-	sessionManager: DefaultSessionManager.inMemory(cwd),
+	sessionManager: SessionManager.inMemory(),
 	settingsManager,
 });
 

@@ -4,12 +4,7 @@
  * Shows how to replace or modify the default system prompt.
  */
 
-import {
-	createAgentSession,
-	DefaultResourceLoader,
-	DefaultSessionManager,
-	getAgentDir,
-} from "@mariozechner/pi-coding-agent";
+import { createAgentSession, DefaultResourceLoader, getAgentDir, SessionManager } from "@mariozechner/pi-coding-agent";
 
 const cwd = process.cwd();
 const agentDir = getAgentDir();
@@ -27,7 +22,7 @@ await loader1.reload();
 
 const { session: session1 } = await createAgentSession({
 	resourceLoader: loader1,
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
 
 session1.subscribe((event) => {
@@ -53,7 +48,7 @@ await loader2.reload();
 
 const { session: session2 } = await createAgentSession({
 	resourceLoader: loader2,
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
 
 session2.subscribe((event) => {

@@ -36,11 +36,11 @@ function stripAnsi(text: string): string {
 
 function makeSession(overrides: Partial<SessionInfo> & { id: string }): SessionInfo {
 	return {
-		path: overrides.path ?? `/tmp/${overrides.id}.jsonl`,
+		sessionRef: overrides.sessionRef ?? `/tmp/${overrides.id}.jsonl`,
 		id: overrides.id,
 		cwd: overrides.cwd ?? "",
 		name: overrides.name,
-		parentSessionPath: overrides.parentSessionPath,
+		parentSessionRef: overrides.parentSessionRef,
 		created: overrides.created ?? new Date(0),
 		modified: overrides.modified ?? new Date(0),
 		messageCount: overrides.messageCount ?? 1,
@@ -150,7 +150,7 @@ describe("session selector path/delete interactions", () => {
 		list.handleInput("a");
 		list.handleInput(CTRL_D);
 
-		expect(confirmationChanges).toEqual([sessions[0]!.path]);
+		expect(confirmationChanges).toEqual([sessions[0]!.sessionRef]);
 	});
 
 	it("enters confirmation mode on Ctrl+Backspace when search query is empty", async () => {
@@ -177,11 +177,11 @@ describe("session selector path/delete interactions", () => {
 		};
 
 		list.handleInput(CTRL_BACKSPACE);
-		expect(confirmationChanges).toEqual([sessions[0]!.path]);
+		expect(confirmationChanges).toEqual([sessions[0]!.sessionRef]);
 
 		list.handleInput("\r");
-		expect(confirmationChanges).toEqual([sessions[0]!.path, null]);
-		expect(deletedPath).toBe(sessions[0]!.path);
+		expect(confirmationChanges).toEqual([sessions[0]!.sessionRef, null]);
+		expect(deletedPath).toBe(sessions[0]!.sessionRef);
 	});
 
 	it("does not switch scope back to All when All load resolves after toggling back to Current", async () => {
@@ -253,14 +253,14 @@ describe("session selector path/delete interactions", () => {
 		const sessions = [
 			makeSession({
 				id: "parent",
-				path: paths.parentAliasB,
+				sessionRef: paths.parentAliasB,
 				name: "Parent",
 				modified: new Date("2026-01-01T00:00:00.000Z"),
 			}),
 			makeSession({
 				id: "child",
-				path: paths.childAliasB,
-				parentSessionPath: paths.parentAliasA,
+				sessionRef: paths.childAliasB,
+				parentSessionRef: paths.parentAliasA,
 				name: "Child",
 				modified: new Date("2025-12-31T00:00:00.000Z"),
 			}),
@@ -286,7 +286,7 @@ describe("session selector path/delete interactions", () => {
 		const paths = createSymlinkedSessionPaths();
 		tempDirs.push(paths.baseDir);
 
-		const sessions = [makeSession({ id: "parent", path: paths.parentAliasB, name: "Parent" })];
+		const sessions = [makeSession({ id: "parent", sessionRef: paths.parentAliasB, name: "Parent" })];
 		const selector = new SessionSelectorComponent(
 			async () => sessions,
 			async () => [],

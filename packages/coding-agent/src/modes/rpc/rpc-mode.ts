@@ -52,13 +52,13 @@ export type {
 function buildSessionState(session: AgentSessionRuntime["session"]): RpcSessionState {
 	return {
 		model: session.model,
-		cwd: session.sessionManager.getCwd(),
+		cwd: session.cwd,
 		thinkingLevel: session.thinkingLevel,
 		isStreaming: session.isStreaming,
 		isCompacting: session.isCompacting,
 		steeringMode: session.steeringMode,
 		followUpMode: session.followUpMode,
-		sessionFile: session.sessionFile,
+		sessionRef: session.sessionRef,
 		sessionId: session.sessionId,
 		sessionName: session.sessionName,
 		autoCompactionEnabled: session.autoCompactionEnabled,
@@ -99,30 +99,30 @@ function listSessions(
 ): Promise<SessionInfo[]> {
 	return stateManager.listSessions({
 		scope,
-		cwd: session.sessionManager.getCwd(),
-		sessionDir: session.sessionManager.getSessionDir(),
+		cwd: session.cwd,
+		sessionDir: stateManager.getSessionDir(session.sessionManager),
 	});
 }
 
 async function renameSession(
 	stateManager: AgentSessionRuntime["services"]["stateManager"],
 	session: AgentSessionRuntime["session"],
-	sessionPath: string,
+	sessionRef: string,
 	name: string,
 ): Promise<void> {
-	const targetPath = sessionPath.trim();
+	const targetRef = sessionRef.trim();
 	const nextName = name.trim();
-	if (!targetPath) {
-		throw new Error("Session path cannot be empty");
+	if (!targetRef) {
+		throw new Error("Session ref cannot be empty");
 	}
 	if (!nextName) {
 		throw new Error("Session name cannot be empty");
 	}
-	if (session.sessionFile === targetPath) {
+	if (session.sessionRef === targetRef) {
 		session.setSessionName(nextName);
 		return;
 	}
-	await stateManager.renameSession(targetPath, nextName);
+	await stateManager.renameSession(targetRef, nextName);
 }
 
 /**
@@ -404,8 +404,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					});
 					return { cancelled: result.cancelled };
 				},
-				switchSession: async (sessionPath) => {
-					const result = await runtimeHost.switchSession(sessionPath);
+				switchSession: async (sessionRef) => {
+					const result = await runtimeHost.switchSession(sessionRef);
 					if (!result.cancelled) {
 						await rebindSession();
 					}
@@ -497,7 +497,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "new_session": {
-				const options = command.parentSession ? { parentSession: command.parentSession } : undefined;
+				const options = command.parentSessionRef ? { parentSessionRef: command.parentSessionRef } : undefined;
 				const result = await runtimeHost.newSession(options);
 				if (!result.cancelled) {
 					await rebindSession();
@@ -547,7 +547,13 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 
 				const bootstrap: RpcInteractiveBootstrap = {
 					state: buildSessionState(session),
-					sessionSnapshot: buildSessionSnapshot(session),
+					sessionSnapshot: buildSessionSnapshot({
+						sessionManager: session.sessionManager,
+						sessionId: session.sessionId,
+						sessionName: session.sessionName,
+						cwd: session.cwd,
+						sessionDir: stateManager.getSessionDir(session.sessionManager),
+					}),
 					messages: session.messages,
 					commands,
 					models,
@@ -743,7 +749,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "switch_session": {
-				const result = await runtimeHost.switchSession(command.sessionPath, command.cwdOverride);
+				const result = await runtimeHost.switchSession(command.sessionRef, command.cwdOverride);
 				if (!result.cancelled) {
 					await rebindSession();
 				}
@@ -786,7 +792,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "rename_session": {
-				await renameSession(stateManager, session, command.sessionPath, command.name);
+				await renameSession(stateManager, session, command.sessionRef, command.name);
 				return success(id, "rename_session");
 			}
 

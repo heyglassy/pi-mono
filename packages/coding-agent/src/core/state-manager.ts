@@ -7,18 +7,20 @@ import { assertSessionCwdExists } from "./session-cwd.js";
 import {
 	CURRENT_SESSION_VERSION,
 	DefaultSessionManager,
+	type FilesystemSessionManager,
 	type SessionContext,
 	type SessionEntry,
 	type SessionInfo,
 	type SessionListProgress,
 	type SessionManager,
+	type SessionRef,
 	type SessionTreeNode,
 } from "./session-manager.js";
 
 export interface SessionSnapshot {
 	cwd: string;
-	sessionDir: string;
-	sessionFile: string | undefined;
+	sessionDir?: string;
+	sessionRef?: SessionRef;
 	sessionId: string;
 	sessionName: string | undefined;
 	leafId: string | null;
@@ -31,7 +33,7 @@ export interface SessionSnapshot {
 export interface ListSessionsOptions {
 	scope: "current" | "all";
 	cwd: string;
-	sessionDir: string;
+	sessionDir?: string;
 	onProgress?: SessionListProgress;
 }
 
@@ -53,9 +55,9 @@ export interface ImportJsonlOptions {
 
 export interface StateManager {
 	createSession(cwd: string, sessionDir?: string): SessionManager;
-	openSession(sessionPath: string, options?: OpenSessionOptions): SessionManager;
+	openSession(sessionRef: SessionRef, options?: OpenSessionOptions): SessionManager;
 	listSessions(options: ListSessionsOptions): Promise<SessionInfo[]>;
-	renameSession(sessionPath: string, name: string, options?: OpenSessionOptions): void;
+	renameSession(sessionRef: SessionRef, name: string, options?: OpenSessionOptions): void;
 	forkSession(
 		session: SessionManager,
 		entryId: string,
@@ -66,9 +68,13 @@ export interface StateManager {
 		},
 	): ForkSessionResult;
 	importJsonl(inputPath: string, options: ImportJsonlOptions): SessionManager;
-	exportJsonl(session: SessionManager, outputPath?: string): string;
+	exportJsonl(session: SessionManager, cwd: string, outputPath?: string): string;
 	exportHtml(session: SessionManager, state?: AgentState, options?: ExportOptions | string): Promise<string>;
-	validateSessionCwd(session: Pick<SessionManager, "getCwd" | "getSessionFile">, fallbackCwd: string): void;
+	validateSessionCwd(
+		session: Pick<FilesystemSessionManager, "getCwd" | "getStoredCwd" | "getSessionRef">,
+		fallbackCwd: string,
+	): void;
+	getSessionDir(session: SessionManager): string | undefined;
 	activateCwd(cwd: string): void;
 }
 
@@ -97,11 +103,13 @@ export function buildSessionSnapshot(session: {
 	sessionManager: SessionManager;
 	sessionId: string;
 	sessionName?: string;
+	cwd: string;
+	sessionDir?: string;
 }): SessionSnapshot {
 	return {
-		cwd: session.sessionManager.getCwd(),
-		sessionDir: session.sessionManager.getSessionDir(),
-		sessionFile: session.sessionManager.getSessionFile(),
+		cwd: session.cwd,
+		sessionDir: session.sessionDir,
+		sessionRef: session.sessionManager.getSessionRef(),
 		sessionId: session.sessionId,
 		sessionName: session.sessionName,
 		leafId: session.sessionManager.getLeafId(),
@@ -117,8 +125,8 @@ export class DefaultStateManager implements StateManager {
 		return DefaultSessionManager.create(cwd, sessionDir);
 	}
 
-	openSession(sessionPath: string, options: OpenSessionOptions = {}): SessionManager {
-		return DefaultSessionManager.open(sessionPath, options.sessionDir, options.cwdOverride);
+	openSession(sessionRef: SessionRef, options: OpenSessionOptions = {}): SessionManager {
+		return DefaultSessionManager.open(sessionRef, options.sessionDir, options.cwdOverride);
 	}
 
 	async listSessions(options: ListSessionsOptions): Promise<SessionInfo[]> {
@@ -128,19 +136,19 @@ export class DefaultStateManager implements StateManager {
 		return DefaultSessionManager.list(options.cwd, options.sessionDir, options.onProgress);
 	}
 
-	renameSession(sessionPath: string, name: string, options: OpenSessionOptions = {}): void {
-		const targetPath = sessionPath.trim();
+	renameSession(sessionRef: SessionRef, name: string, options: OpenSessionOptions = {}): void {
+		const targetRef = sessionRef.trim();
 		const nextName = name.trim();
-		if (!targetPath) {
-			throw new Error("Session path cannot be empty");
+		if (!targetRef) {
+			throw new Error("Session ref cannot be empty");
 		}
 		if (!nextName) {
 			throw new Error("Session name cannot be empty");
 		}
-		if (!existsSync(targetPath)) {
-			throw new Error(`Session not found: ${targetPath}`);
+		if (!existsSync(targetRef)) {
+			throw new Error(`Session not found: ${targetRef}`);
 		}
-		const session = this.openSession(targetPath, options);
+		const session = this.openSession(targetRef, options);
 		session.appendSessionInfo(nextName);
 	}
 
@@ -168,31 +176,39 @@ export class DefaultStateManager implements StateManager {
 				? extractUserMessageText(selectedEntry.message.content)
 				: undefined;
 		const targetLeafId = position === "at" ? selectedEntry.id : selectedEntry.parentId;
-		const cwd = options.cwd ?? session.getCwd();
-		if (session.isPersisted()) {
-			const currentSessionFile = session.getSessionFile();
-			if (!currentSessionFile) {
-				throw new Error("Persisted session is missing a session file");
+		const cwd = options.cwd ?? process.cwd();
+
+		if (session instanceof DefaultSessionManager) {
+			const currentSessionRef = session.getSessionRef();
+			if (!currentSessionRef) {
+				throw new Error("Persisted session is missing a session ref");
 			}
 
 			const sessionDir = options.sessionDir ?? session.getSessionDir();
 			if (!targetLeafId) {
 				const nextSession = this.createSession(cwd, sessionDir);
-				nextSession.newSession({ parentSession: currentSessionFile });
+				nextSession.newSession({ parentSessionRef: currentSessionRef });
 				return { session: nextSession, cwd, selectedText };
 			}
 
-			const sourceSession = this.openSession(currentSessionFile, { sessionDir });
-			const forkedSessionPath = sourceSession.createBranchedSession(targetLeafId);
-			if (!forkedSessionPath) {
+			const sourceSession = this.openSession(currentSessionRef, { sessionDir });
+			if (!(sourceSession instanceof DefaultSessionManager)) {
+				throw new Error("Expected DefaultSessionManager when opening a filesystem session");
+			}
+			const forkedSessionRef = sourceSession.createBranchedSession(targetLeafId);
+			if (!forkedSessionRef) {
 				throw new Error("Failed to create forked session");
 			}
-			const nextSession = this.openSession(forkedSessionPath, { sessionDir });
-			return { session: nextSession, cwd: nextSession.getCwd(), selectedText };
+			const nextSession = this.openSession(forkedSessionRef, { sessionDir });
+			return { session: nextSession, cwd, selectedText };
+		}
+
+		if (session.isPersisted()) {
+			throw new Error("Persisted non-filesystem session managers require a custom StateManager");
 		}
 
 		if (!targetLeafId) {
-			session.newSession({ parentSession: session.getSessionFile() });
+			session.newSession({ parentSessionRef: session.getSessionRef() });
 		} else {
 			session.createBranchedSession(targetLeafId);
 		}
@@ -221,7 +237,7 @@ export class DefaultStateManager implements StateManager {
 		});
 	}
 
-	exportJsonl(session: SessionManager, outputPath?: string): string {
+	exportJsonl(session: SessionManager, cwd: string, outputPath?: string): string {
 		const filePath = resolve(outputPath ?? `session-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`);
 		const dir = dirname(filePath);
 		if (!existsSync(dir)) {
@@ -233,7 +249,8 @@ export class DefaultStateManager implements StateManager {
 			version: CURRENT_SESSION_VERSION,
 			id: session.getSessionId(),
 			timestamp: new Date().toISOString(),
-			cwd: session.getCwd(),
+			parentSessionRef: session.getHeader()?.parentSessionRef,
+			cwd,
 		};
 
 		const branchEntries = session.getBranch();
@@ -252,8 +269,15 @@ export class DefaultStateManager implements StateManager {
 		return exportSessionToHtml(session, state, options);
 	}
 
-	validateSessionCwd(session: Pick<SessionManager, "getCwd" | "getSessionFile">, fallbackCwd: string): void {
+	validateSessionCwd(
+		session: Pick<FilesystemSessionManager, "getCwd" | "getStoredCwd" | "getSessionRef">,
+		fallbackCwd: string,
+	): void {
 		assertSessionCwdExists(session, fallbackCwd);
+	}
+
+	getSessionDir(session: SessionManager): string | undefined {
+		return session instanceof DefaultSessionManager ? session.getSessionDir() : undefined;
 	}
 
 	activateCwd(cwd: string): void {

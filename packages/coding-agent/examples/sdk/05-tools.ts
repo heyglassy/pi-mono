@@ -10,19 +10,19 @@
  * extensions system using pi.registerTool().
  */
 
-import { createAgentSession, DefaultSessionManager } from "@mariozechner/pi-coding-agent";
+import { createAgentSession, SessionManager } from "@mariozechner/pi-coding-agent";
 
 // Read-only mode (no edit/write)
 await createAgentSession({
 	tools: ["read", "grep", "find", "ls"],
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
 console.log("Read-only session created");
 
 // Custom tool selection
 await createAgentSession({
 	tools: ["read", "bash", "grep"],
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
 console.log("Custom tools session created");
 
@@ -31,7 +31,7 @@ const customCwd = "/path/to/project";
 await createAgentSession({
 	cwd: customCwd,
 	tools: ["read", "bash", "edit", "write"],
-	sessionManager: DefaultSessionManager.inMemory(customCwd),
+	sessionManager: SessionManager.inMemory(),
 });
 console.log("Custom cwd session created");
 
@@ -39,6 +39,6 @@ console.log("Custom cwd session created");
 await createAgentSession({
 	cwd: customCwd,
 	tools: ["read", "bash", "grep"],
-	sessionManager: DefaultSessionManager.inMemory(customCwd),
+	sessionManager: SessionManager.inMemory(),
 });
 console.log("Specific tools with custom cwd session created");

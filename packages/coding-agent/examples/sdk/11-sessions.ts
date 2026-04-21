@@ -4,26 +4,26 @@
  * Control session persistence: in-memory, new file, continue, or open specific.
  */
 
-import { createAgentSession, DefaultSessionManager } from "@mariozechner/pi-coding-agent";
+import { createAgentSession, DefaultSessionManager, SessionManager } from "@mariozechner/pi-coding-agent";
 
 // In-memory (no persistence)
 const { session: inMemory } = await createAgentSession({
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
-console.log("In-memory session:", inMemory.sessionFile ?? "(none)");
+console.log("In-memory session:", inMemory.sessionRef ?? "(none)");
 
 // New persistent session
 const { session: newSession } = await createAgentSession({
 	sessionManager: DefaultSessionManager.create(process.cwd()),
 });
-console.log("New session file:", newSession.sessionFile);
+console.log("New session file:", newSession.sessionRef);
 
 // Continue most recent session (or create new if none)
 const { session: continued, modelFallbackMessage } = await createAgentSession({
 	sessionManager: DefaultSessionManager.continueRecent(process.cwd()),
 });
 if (modelFallbackMessage) console.log("Note:", modelFallbackMessage);
-console.log("Continued session:", continued.sessionFile);
+console.log("Continued session:", continued.sessionRef);
 
 // List and open specific session
 const sessions = await DefaultSessionManager.list(process.cwd());
@@ -34,7 +34,7 @@ for (const info of sessions.slice(0, 3)) {
 
 if (sessions.length > 0) {
 	const { session: opened } = await createAgentSession({
-		sessionManager: DefaultSessionManager.open(sessions[0].path),
+		sessionManager: DefaultSessionManager.open(sessions[0].sessionRef),
 	});
 	console.log(`\nOpened: ${opened.sessionId}`);
 }

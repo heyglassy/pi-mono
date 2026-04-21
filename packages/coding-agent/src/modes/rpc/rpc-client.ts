@@ -199,11 +199,11 @@ export class RpcClient {
 
 	/**
 	 * Start a new session, optionally with parent tracking.
-	 * @param parentSession - Optional parent session path for lineage tracking
+	 * @param parentSessionRef - Optional parent session ref for lineage tracking
 	 * @returns Object with `cancelled: true` if an extension cancelled the new session
 	 */
-	async newSession(parentSession?: string): Promise<{ cancelled: boolean }> {
-		const response = await this.send({ type: "new_session", parentSession });
+	async newSession(parentSessionRef?: string): Promise<{ cancelled: boolean }> {
+		const response = await this.send({ type: "new_session", parentSessionRef });
 		return this.getData(response);
 	}
 
@@ -222,10 +222,11 @@ export class RpcClient {
 
 	async listSessions(
 		scope: "current" | "all" = "all",
-	): Promise<Array<{ path: string; id: string; cwd: string; name?: string }>> {
+	): Promise<Array<{ sessionRef: string; id: string; cwd?: string; name?: string }>> {
 		const response = await this.send({ type: "list_sessions", scope });
-		return this.getData<{ sessions: Array<{ path: string; id: string; cwd: string; name?: string }> }>(response)
-			.sessions;
+		return this.getData<{ sessions: Array<{ sessionRef: string; id: string; cwd?: string; name?: string }> }>(
+			response,
+		).sessions;
 	}
 
 	async getQueueMessages(): Promise<RpcQueueState> {
@@ -380,11 +381,11 @@ export class RpcClient {
 	}
 
 	/**
-	 * Switch to a different session file.
+	 * Switch to a different session ref.
 	 * @returns Object with `cancelled: true` if an extension cancelled the switch
 	 */
-	async switchSession(sessionPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
-		const response = await this.send({ type: "switch_session", sessionPath, cwdOverride });
+	async switchSession(sessionRef: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
+		const response = await this.send({ type: "switch_session", sessionRef, cwdOverride });
 		return this.getData(response);
 	}
 
@@ -423,8 +424,8 @@ export class RpcClient {
 		await this.send({ type: "set_label", entryId, label });
 	}
 
-	async renameSession(sessionPath: string, name: string): Promise<void> {
-		await this.send({ type: "rename_session", sessionPath, name });
+	async renameSession(sessionRef: string, name: string): Promise<void> {
+		await this.send({ type: "rename_session", sessionRef, name });
 	}
 
 	/**

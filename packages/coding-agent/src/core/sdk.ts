@@ -168,12 +168,12 @@ function getOpenRouterAttributionHeaders(
  *   model: myModel,
  *   tools: [readTool, bashTool],
  *   resourceLoader: loader,
- *   sessionManager: DefaultSessionManager.inMemory(),
+ *   sessionManager: SessionManager.inMemory(),
  * });
  * ```
  */
 export async function createAgentSession(options: CreateAgentSessionOptions = {}): Promise<CreateAgentSessionResult> {
-	const cwd = options.cwd ?? options.sessionManager?.getCwd() ?? process.cwd();
+	const cwd = options.cwd ?? process.cwd();
 	const agentDir = options.agentDir ?? getDefaultAgentDir();
 	let resourceLoader = options.resourceLoader;
 	const stateManager = options.stateManager ?? new DefaultStateManager();

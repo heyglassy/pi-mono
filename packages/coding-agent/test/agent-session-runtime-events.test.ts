@@ -107,17 +107,17 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		events.length = 0;
 
 		await runtimeHost.session.prompt("hello");
-		const originalSessionFile = runtimeHost.session.sessionFile;
+		const originalSessionFile = runtimeHost.session.sessionRef;
 		expect(originalSessionFile).toBeTruthy();
 
 		const newSessionResult = await runtimeHost.newSession();
 		expect(newSessionResult.cancelled).toBe(false);
 		await runtimeHost.session.bindExtensions({});
-		const secondSessionFile = runtimeHost.session.sessionFile;
+		const secondSessionFile = runtimeHost.session.sessionRef;
 		expect(events).toEqual([
-			{ type: "session_before_switch", reason: "new", targetSessionFile: undefined },
-			{ type: "session_shutdown", reason: "new", targetSessionFile: secondSessionFile },
-			{ type: "session_start", reason: "new", previousSessionFile: originalSessionFile },
+			{ type: "session_before_switch", reason: "new", targetSessionRef: undefined },
+			{ type: "session_shutdown", reason: "new", targetSessionRef: secondSessionFile },
+			{ type: "session_start", reason: "new", previousSessionRef: originalSessionFile },
 		]);
 
 		events.length = 0;
@@ -127,9 +127,9 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		expect(switchResult.cancelled).toBe(false);
 		await runtimeHost.session.bindExtensions({});
 		expect(events).toEqual([
-			{ type: "session_before_switch", reason: "resume", targetSessionFile: originalSessionFile },
-			{ type: "session_shutdown", reason: "resume", targetSessionFile: originalSessionFile },
-			{ type: "session_start", reason: "resume", previousSessionFile: secondSessionFile },
+			{ type: "session_before_switch", reason: "resume", targetSessionRef: originalSessionFile },
+			{ type: "session_shutdown", reason: "resume", targetSessionRef: originalSessionFile },
+			{ type: "session_start", reason: "resume", previousSessionRef: secondSessionFile },
 		]);
 	});
 
@@ -149,12 +149,12 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		events.length = 0;
 
 		await runtimeHost.session.prompt("hello");
-		const originalSessionFile = runtimeHost.session.sessionFile;
+		const originalSessionFile = runtimeHost.session.sessionRef;
 
 		const result = await runtimeHost.newSession();
 		expect(result.cancelled).toBe(true);
-		expect(runtimeHost.session.sessionFile).toBe(originalSessionFile);
-		expect(events).toEqual([{ type: "session_before_switch", reason: "new", targetSessionFile: undefined }]);
+		expect(runtimeHost.session.sessionRef).toBe(originalSessionFile);
+		expect(events).toEqual([{ type: "session_before_switch", reason: "new", targetSessionRef: undefined }]);
 	});
 
 	it("emits session_before_fork and session_start and honors cancellation", async () => {
@@ -181,7 +181,7 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 
 		await runtimeHost.session.prompt("hello");
 		const userMessage = runtimeHost.session.getUserMessagesForForking()[0];
-		const previousSessionFile = runtimeHost.session.sessionFile;
+		const previousSessionRef = runtimeHost.session.sessionRef;
 
 		const successResult = await runtimeHost.fork(userMessage.entryId);
 		expect(successResult.cancelled).toBe(false);
@@ -189,8 +189,8 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		await runtimeHost.session.bindExtensions({});
 		expect(events).toEqual([
 			{ type: "session_before_fork", entryId: userMessage.entryId, position: "before" },
-			{ type: "session_shutdown", reason: "fork", targetSessionFile: runtimeHost.session.sessionFile },
-			{ type: "session_start", reason: "fork", previousSessionFile },
+			{ type: "session_shutdown", reason: "fork", targetSessionRef: runtimeHost.session.sessionRef },
+			{ type: "session_start", reason: "fork", previousSessionRef },
 		]);
 
 		events.length = 0;

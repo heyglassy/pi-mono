@@ -7,7 +7,7 @@ import { AuthStorage } from "../src/core/auth-storage.js";
 import { DefaultResourceLoader } from "../src/core/resource-loader.js";
 import type { ExtensionFactory } from "../src/core/sdk.js";
 import { createAgentSession } from "../src/core/sdk.js";
-import { DefaultSessionManager } from "../src/core/session-manager.js";
+import { SessionManager } from "../src/core/session-manager.js";
 import { SettingsManager } from "../src/core/settings-manager.js";
 
 describe("AgentSession dynamic provider registration", () => {
@@ -28,7 +28,7 @@ describe("AgentSession dynamic provider registration", () => {
 
 	async function createSession(extensionFactories: ExtensionFactory[]) {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = DefaultSessionManager.inMemory();
+		const sessionManager = SessionManager.inMemory();
 		const authStorage = AuthStorage.create(join(agentDir, "auth.json"));
 		authStorage.setRuntimeApiKey("anthropic", "test-key");
 		const resourceLoader = new DefaultResourceLoader({

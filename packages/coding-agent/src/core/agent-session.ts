@@ -196,7 +196,7 @@ export interface ModelCycleResult {
 
 /** Session statistics for /session command */
 export interface SessionStats {
-	sessionFile: string | undefined;
+	sessionRef: string | undefined;
 	sessionId: string;
 	userMessages: number;
 	assistantMessages: number;
@@ -832,9 +832,14 @@ export class AgentSession {
 		return this.agent.followUpMode;
 	}
 
-	/** Current session file path, or undefined if sessions are disabled */
-	get sessionFile(): string | undefined {
-		return this.sessionManager.getSessionFile();
+	/** Effective runtime cwd */
+	get cwd(): string {
+		return this._cwd;
+	}
+
+	/** Current session ref, or undefined if the session is in-memory only */
+	get sessionRef(): string | undefined {
+		return this.sessionManager.getSessionRef();
 	}
 
 	/** Current session ID */
@@ -2561,7 +2566,7 @@ export class AgentSession {
 		try {
 			const result = await executeBashWithOperations(
 				resolvedCommand,
-				this.sessionManager.getCwd(),
+				this._cwd,
 				options?.operations ?? createLocalBashOperations({ shellPath }),
 				{
 					onChunk,
@@ -2905,7 +2910,7 @@ export class AgentSession {
 		}
 
 		return {
-			sessionFile: this.sessionFile,
+			sessionRef: this.sessionRef,
 			sessionId: this.sessionId,
 			userMessages,
 			assistantMessages,
@@ -2982,7 +2987,7 @@ export class AgentSession {
 		const toolRenderer = createToolHtmlRenderer({
 			getToolDefinition: (name) => this.getToolDefinition(name),
 			theme,
-			cwd: this.sessionManager.getCwd(),
+			cwd: this._cwd,
 		});
 
 		return await this._stateManager.exportHtml(this.sessionManager, this.state, {
@@ -2999,7 +3004,7 @@ export class AgentSession {
 	 * @returns The resolved output file path.
 	 */
 	exportToJsonl(outputPath?: string): string {
-		return this._stateManager.exportJsonl(this.sessionManager, outputPath);
+		return this._stateManager.exportJsonl(this.sessionManager, this._cwd, outputPath);
 	}
 
 	// =========================================================================

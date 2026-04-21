@@ -206,8 +206,9 @@ export {
 	type SessionHeader,
 	type SessionInfo,
 	type SessionInfoEntry,
-	type SessionManager,
+	SessionManager,
 	type SessionMessageEntry,
+	type SessionRef,
 	type ThinkingLevelChangeEntry,
 } from "./core/session-manager.js";
 export {

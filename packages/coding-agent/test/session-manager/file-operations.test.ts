@@ -189,7 +189,7 @@ describe("SessionManager.setSessionFile with corrupted files", () => {
 		const sm = DefaultSessionManager.open(explicitPath, tempDir);
 
 		// The session file path should be preserved
-		expect(sm.getSessionFile()).toBe(explicitPath);
+		expect(sm.getSessionRef()).toBe(explicitPath);
 	});
 
 	it("subsequent loads of recovered file work correctly", () => {

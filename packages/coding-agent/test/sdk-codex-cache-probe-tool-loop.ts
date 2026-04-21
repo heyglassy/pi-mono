@@ -242,7 +242,7 @@ async function main(): Promise<void> {
 	let previousCacheRead: number | null = null;
 
 	console.log(`provider openai-codex, model gpt-5.4`);
-	console.log(`session ${session.sessionFile}`);
+	console.log(`session ${session.sessionRef}`);
 	console.log(`turns ${args.turns}, transport ${args.transport}, reasoning medium, maxTokens ${args.maxTokens}`);
 	console.log("");
 
@@ -351,7 +351,7 @@ async function main(): Promise<void> {
 			console.log(`  turn ${violation.turn}.${violation.subrequest}: ${violation.previous} -> ${violation.current}`);
 		}
 	}
-	console.log(`session file: ${session.sessionFile}`);
+	console.log(`session file: ${session.sessionRef}`);
 
 	unsubscribe();
 	session.dispose();

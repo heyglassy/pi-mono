@@ -13,12 +13,7 @@
  *   export default function (pi: ExtensionAPI) { ... }
  */
 
-import {
-	createAgentSession,
-	DefaultResourceLoader,
-	DefaultSessionManager,
-	getAgentDir,
-} from "@mariozechner/pi-coding-agent";
+import { createAgentSession, DefaultResourceLoader, getAgentDir, SessionManager } from "@mariozechner/pi-coding-agent";
 
 // Extensions are discovered automatically from standard locations.
 // You can also add paths via settings.json or DefaultResourceLoader options.
@@ -39,7 +34,7 @@ await resourceLoader.reload();
 
 const { session } = await createAgentSession({
 	resourceLoader,
-	sessionManager: DefaultSessionManager.inMemory(),
+	sessionManager: SessionManager.inMemory(),
 });
 
 session.subscribe((event) => {

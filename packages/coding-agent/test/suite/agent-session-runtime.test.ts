@@ -10,7 +10,7 @@ import {
 	createAgentSessionServices,
 } from "../../src/core/agent-session-runtime.js";
 import { AuthStorage } from "../../src/core/auth-storage.js";
-import { DefaultSessionManager } from "../../src/core/session-manager.js";
+import { DefaultSessionManager, SessionManager } from "../../src/core/session-manager.js";
 import type {
 	ExtensionAPI,
 	ExtensionFactory,
@@ -138,7 +138,7 @@ describe("AgentSessionRuntime characterization", () => {
 		events.length = 0;
 
 		await runtime.session.prompt("hello");
-		const originalSessionFile = runtime.session.sessionFile;
+		const originalSessionFile = runtime.session.sessionRef;
 		const originalSession = runtime.session;
 
 		const newSessionResult = await runtime.newSession();
@@ -146,11 +146,11 @@ describe("AgentSessionRuntime characterization", () => {
 		await runtime.session.bindExtensions({});
 		expect(runtime.session).not.toBe(originalSession);
 		expect(runtime.session.messages).toEqual([]);
-		const secondSessionFile = runtime.session.sessionFile;
+		const secondSessionFile = runtime.session.sessionRef;
 		expect(events).toEqual([
-			{ type: "session_before_switch", reason: "new", targetSessionFile: undefined },
-			{ type: "session_shutdown", reason: "new", targetSessionFile: secondSessionFile },
-			{ type: "session_start", reason: "new", previousSessionFile: originalSessionFile },
+			{ type: "session_before_switch", reason: "new", targetSessionRef: undefined },
+			{ type: "session_shutdown", reason: "new", targetSessionRef: secondSessionFile },
+			{ type: "session_start", reason: "new", previousSessionRef: originalSessionFile },
 		]);
 
 		events.length = 0;
@@ -159,9 +159,9 @@ describe("AgentSessionRuntime characterization", () => {
 		expect(switchResult.cancelled).toBe(false);
 		await runtime.session.bindExtensions({});
 		expect(events).toEqual([
-			{ type: "session_before_switch", reason: "resume", targetSessionFile: originalSessionFile },
-			{ type: "session_shutdown", reason: "resume", targetSessionFile: originalSessionFile },
-			{ type: "session_start", reason: "resume", previousSessionFile: secondSessionFile },
+			{ type: "session_before_switch", reason: "resume", targetSessionRef: originalSessionFile },
+			{ type: "session_shutdown", reason: "resume", targetSessionRef: originalSessionFile },
+			{ type: "session_start", reason: "resume", previousSessionRef: secondSessionFile },
 		]);
 	});
 
@@ -181,23 +181,23 @@ describe("AgentSessionRuntime characterization", () => {
 		});
 
 		await runtime.session.prompt("hello");
-		const originalSessionFile = runtime.session.sessionFile;
+		const originalSessionFile = runtime.session.sessionRef;
 
 		cancelReason = "new";
 		const newResult = await runtime.newSession();
 		expect(newResult.cancelled).toBe(true);
-		expect(runtime.session.sessionFile).toBe(originalSessionFile);
+		expect(runtime.session.sessionRef).toBe(originalSessionFile);
 
 		events.length = 0;
 		const otherDir = join(tmpdir(), `pi-runtime-other-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 		mkdirSync(otherDir, { recursive: true });
 		const otherSession = DefaultSessionManager.create(otherDir);
 		otherSession.appendMessage({ role: "user", content: [{ type: "text", text: "other" }], timestamp: Date.now() });
-		const otherSessionFile = otherSession.getSessionFile();
+		const otherSessionFile = otherSession.getSessionRef();
 		cancelReason = "resume";
 		const resumeResult = await runtime.switchSession(otherSessionFile!);
 		expect(resumeResult.cancelled).toBe(true);
-		expect(runtime.session.sessionFile).toBe(originalSessionFile);
+		expect(runtime.session.sessionRef).toBe(originalSessionFile);
 	});
 
 	it("emits session_before_fork and session_start and honors cancellation", async () => {
@@ -222,7 +222,7 @@ describe("AgentSessionRuntime characterization", () => {
 		events.length = 0;
 		await runtime.session.prompt("hello");
 		const userMessage = runtime.session.getUserMessagesForForking()[0]!;
-		const previousSessionFile = runtime.session.sessionFile;
+		const previousSessionRef = runtime.session.sessionRef;
 
 		const successResult = await runtime.fork(userMessage.entryId);
 		expect(successResult.cancelled).toBe(false);
@@ -230,8 +230,8 @@ describe("AgentSessionRuntime characterization", () => {
 		await runtime.session.bindExtensions({});
 		expect(events).toEqual([
 			{ type: "session_before_fork", entryId: userMessage.entryId, position: "before" },
-			{ type: "session_shutdown", reason: "fork", targetSessionFile: runtime.session.sessionFile },
-			{ type: "session_start", reason: "fork", previousSessionFile },
+			{ type: "session_shutdown", reason: "fork", targetSessionRef: runtime.session.sessionRef },
+			{ type: "session_start", reason: "fork", previousSessionRef },
 		]);
 
 		events.length = 0;
@@ -264,13 +264,13 @@ describe("AgentSessionRuntime characterization", () => {
 								.join("")
 					: undefined,
 		}));
-		const previousSessionFile = runtime.session.sessionFile;
+		const previousSessionRef = runtime.session.sessionRef;
 		const leafId = runtime.session.sessionManager.getLeafId();
 		expect(leafId).toBeTruthy();
 
 		const result = await runtime.fork(leafId!, { position: "at" });
 		expect(result).toEqual({ cancelled: false, selectedText: undefined });
-		expect(runtime.session.sessionFile).not.toBe(previousSessionFile);
+		expect(runtime.session.sessionRef).not.toBe(previousSessionRef);
 		expect(
 			runtime.session.messages.map((message) => ({
 				role: message.role,
@@ -350,7 +350,7 @@ describe("AgentSessionRuntime characterization", () => {
 		const runtime = await createAgentSessionRuntime(createRuntime, {
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: DefaultSessionManager.inMemory(tempDir),
+			sessionManager: SessionManager.inMemory(),
 		});
 		await runtime.session.bindExtensions({});
 		cleanups.push(async () => {
@@ -378,11 +378,11 @@ describe("AgentSessionRuntime characterization", () => {
 		}));
 		const leafId = runtime.session.sessionManager.getLeafId();
 		expect(leafId).toBeTruthy();
-		expect(runtime.session.sessionFile).toBeUndefined();
+		expect(runtime.session.sessionRef).toBeUndefined();
 
 		const result = await runtime.fork(leafId!, { position: "at" });
 		expect(result).toEqual({ cancelled: false, selectedText: undefined });
-		expect(runtime.session.sessionFile).toBeUndefined();
+		expect(runtime.session.sessionRef).toBeUndefined();
 		expect(
 			runtime.session.messages.map((message) => ({
 				role: message.role,
@@ -468,11 +468,11 @@ describe("AgentSessionRuntime characterization", () => {
 			await otherRuntime.dispose();
 		});
 		await otherRuntime.session.prompt("other");
-		const otherSessionFile = otherRuntime.session.sessionFile!;
+		const otherSessionFile = otherRuntime.session.sessionRef!;
 
 		await runtime.switchSession(otherSessionFile);
 
-		expect(realpathSync(runtime.session.sessionManager.getCwd())).toBe(realpathSync(secondDir));
+		expect(realpathSync(runtime.session.cwd)).toBe(realpathSync(secondDir));
 		expect(realpathSync(runtime.cwd)).toBe(realpathSync(secondDir));
 	});
 
@@ -543,9 +543,9 @@ describe("AgentSessionRuntime characterization", () => {
 		await otherRuntime.session.setModel(faux.getModel("faux-2")!);
 		otherRuntime.session.setThinkingLevel("off");
 		await otherRuntime.session.prompt("hello");
-		const targetSessionFile = otherRuntime.session.sessionFile!;
+		const targetSessionRef = otherRuntime.session.sessionRef!;
 
-		await runtime.switchSession(targetSessionFile);
+		await runtime.switchSession(targetSessionRef);
 
 		expect(runtime.session.model?.id).toBe("faux-2");
 		expect(runtime.session.thinkingLevel).toBe("off");

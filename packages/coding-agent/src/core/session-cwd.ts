@@ -1,40 +1,48 @@
 import { existsSync } from "node:fs";
+import type { SessionRef } from "./session-manager.js";
 
 export interface SessionCwdIssue {
-	sessionFile?: string;
+	sessionRef?: SessionRef;
 	sessionCwd: string;
 	fallbackCwd: string;
 }
 
 interface SessionCwdSource {
 	getCwd(): string;
-	getSessionFile(): string | undefined;
+	getStoredCwd(): string | undefined;
+	getSessionRef(): SessionRef | undefined;
 }
 
 export function getMissingSessionCwdIssue(
 	sessionManager: SessionCwdSource,
 	fallbackCwd: string,
 ): SessionCwdIssue | undefined {
-	const sessionFile = sessionManager.getSessionFile();
-	if (!sessionFile) {
+	const sessionRef = sessionManager.getSessionRef();
+	const storedCwd = sessionManager.getStoredCwd();
+	if (!sessionRef || !storedCwd) {
 		return undefined;
 	}
 
-	const sessionCwd = sessionManager.getCwd();
-	if (!sessionCwd || existsSync(sessionCwd)) {
+	// If the effective cwd differs from the stored cwd, the caller explicitly
+	// overrode the stored value and we should not block runtime creation.
+	if (sessionManager.getCwd() !== storedCwd) {
+		return undefined;
+	}
+
+	if (existsSync(storedCwd)) {
 		return undefined;
 	}
 
 	return {
-		sessionFile,
-		sessionCwd,
+		sessionRef,
+		sessionCwd: storedCwd,
 		fallbackCwd,
 	};
 }
 
 export function formatMissingSessionCwdError(issue: SessionCwdIssue): string {
-	const sessionFile = issue.sessionFile ? `\nSession file: ${issue.sessionFile}` : "";
-	return `Stored session working directory does not exist: ${issue.sessionCwd}${sessionFile}\nCurrent working directory: ${issue.fallbackCwd}`;
+	const sessionRef = issue.sessionRef ? `\nSession ref: ${issue.sessionRef}` : "";
+	return `Stored session working directory does not exist: ${issue.sessionCwd}${sessionRef}\nCurrent working directory: ${issue.fallbackCwd}`;
 }
 
 export function formatMissingSessionCwdPrompt(issue: SessionCwdIssue): string {

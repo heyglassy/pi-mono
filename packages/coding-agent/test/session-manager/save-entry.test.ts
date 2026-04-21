@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type CustomEntry, DefaultSessionManager } from "../../src/core/session-manager.js";
+import { type CustomEntry, SessionManager } from "../../src/core/session-manager.js";
 
 describe("SessionManager.saveCustomEntry", () => {
 	it("saves custom entries and includes them in tree traversal", () => {
-		const session = DefaultSessionManager.inMemory();
+		const session = SessionManager.inMemory();
 
 		// Save a message
 		const msgId = session.appendMessage({ role: "user", content: "hello", timestamp: 1 });

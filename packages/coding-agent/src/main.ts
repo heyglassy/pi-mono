@@ -36,7 +36,7 @@ import {
 	MissingSessionCwdError,
 	type SessionCwdIssue,
 } from "./core/session-cwd.js";
-import { DefaultSessionManager, type SessionManager } from "./core/session-manager.js";
+import { DefaultSessionManager, SessionManager } from "./core/session-manager.js";
 import { SettingsManager } from "./core/settings-manager.js";
 import { printTimings, resetTimings, time } from "./core/timings.js";
 import { runMigrations, showDeprecationWarnings } from "./migrations.js";
@@ -134,9 +134,9 @@ async function prepareInitialMessage(
 
 /** Result from resolving a session argument */
 type ResolvedSession =
-	| { type: "path"; path: string } // Direct file path
-	| { type: "local"; path: string } // Found in current project
-	| { type: "global"; path: string; cwd: string } // Found in different project
+	| { type: "path"; sessionRef: string } // Direct file path
+	| { type: "local"; sessionRef: string } // Found in current project
+	| { type: "global"; sessionRef: string; cwd: string } // Found in different project
 	| { type: "not_found"; arg: string }; // Not found anywhere
 
 /**
@@ -146,7 +146,7 @@ type ResolvedSession =
 async function resolveSessionPath(sessionArg: string, cwd: string, sessionDir?: string): Promise<ResolvedSession> {
 	// If it looks like a file path, use as-is
 	if (sessionArg.includes("/") || sessionArg.includes("\\") || sessionArg.endsWith(".jsonl")) {
-		return { type: "path", path: sessionArg };
+		return { type: "path", sessionRef: sessionArg };
 	}
 
 	// Try to match as session ID in current project first
@@ -154,7 +154,7 @@ async function resolveSessionPath(sessionArg: string, cwd: string, sessionDir?: 
 	const localMatches = localSessions.filter((s) => s.id.startsWith(sessionArg));
 
 	if (localMatches.length >= 1) {
-		return { type: "local", path: localMatches[0].path };
+		return { type: "local", sessionRef: localMatches[0].sessionRef };
 	}
 
 	// Try global search across all projects
@@ -163,7 +163,7 @@ async function resolveSessionPath(sessionArg: string, cwd: string, sessionDir?: 
 
 	if (globalMatches.length >= 1) {
 		const match = globalMatches[0];
-		return { type: "global", path: match.path, cwd: match.cwd };
+		return { type: "global", sessionRef: match.sessionRef, cwd: match.cwd ?? cwd };
 	}
 
 	// Not found anywhere
@@ -217,7 +217,7 @@ async function createSessionManager(
 	settingsManager: SettingsManager,
 ): Promise<SessionManager> {
 	if (parsed.noSession) {
-		return DefaultSessionManager.inMemory();
+		return SessionManager.inMemory();
 	}
 
 	if (parsed.fork) {
@@ -227,7 +227,7 @@ async function createSessionManager(
 			case "path":
 			case "local":
 			case "global":
-				return forkSessionOrExit(resolved.path, cwd, sessionDir);
+				return forkSessionOrExit(resolved.sessionRef, cwd, sessionDir);
 
 			case "not_found":
 				console.error(chalk.red(`No session found matching '${resolved.arg}'`));
@@ -241,7 +241,7 @@ async function createSessionManager(
 		switch (resolved.type) {
 			case "path":
 			case "local":
-				return DefaultSessionManager.open(resolved.path, sessionDir);
+				return DefaultSessionManager.open(resolved.sessionRef, sessionDir);
 
 			case "global": {
 				console.log(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
@@ -250,7 +250,7 @@ async function createSessionManager(
 					console.log(chalk.dim("Aborted."));
 					process.exit(0);
 				}
-				return forkSessionOrExit(resolved.path, cwd, sessionDir);
+				return forkSessionOrExit(resolved.sessionRef, cwd, sessionDir);
 			}
 
 			case "not_found":
@@ -493,14 +493,15 @@ export async function main(args: string[], options?: MainOptions) {
 	// sessionDir lookup during session selection.
 	const sessionDir = parsed.sessionDir ?? startupSettingsManager.getSessionDir();
 	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
-	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
+	const missingSessionCwdIssue =
+		sessionManager instanceof DefaultSessionManager ? getMissingSessionCwdIssue(sessionManager, cwd) : undefined;
 	if (missingSessionCwdIssue) {
 		if (appMode === "interactive") {
 			const selectedCwd = await promptForMissingSessionCwd(missingSessionCwdIssue, startupSettingsManager);
 			if (!selectedCwd) {
 				process.exit(0);
 			}
-			sessionManager = DefaultSessionManager.open(missingSessionCwdIssue.sessionFile!, sessionDir, selectedCwd);
+			sessionManager = DefaultSessionManager.open(missingSessionCwdIssue.sessionRef!, sessionDir, selectedCwd);
 		} else {
 			console.error(chalk.red(new MissingSessionCwdError(missingSessionCwdIssue).message));
 			process.exit(1);
@@ -607,7 +608,7 @@ export async function main(args: string[], options?: MainOptions) {
 	};
 	time("createRuntime");
 	const runtime = await createAgentSessionRuntime(createRuntime, {
-		cwd: sessionManager.getCwd(),
+		cwd: sessionManager instanceof DefaultSessionManager ? sessionManager.getCwd() : cwd,
 		agentDir,
 		sessionManager,
 	});

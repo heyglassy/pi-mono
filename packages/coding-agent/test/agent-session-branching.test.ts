@@ -21,7 +21,7 @@ import {
 	createAgentSessionServices,
 } from "../src/core/agent-session-runtime.js";
 import { AuthStorage } from "../src/core/auth-storage.js";
-import { DefaultSessionManager, type SessionManager } from "../src/core/session-manager.js";
+import { DefaultSessionManager, SessionManager } from "../src/core/session-manager.js";
 import { API_KEY } from "./utilities.js";
 
 describe.skipIf(!API_KEY)("AgentSession forking", () => {
@@ -46,7 +46,7 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 
 	async function createSession(noSession: boolean = false) {
 		const model = getModel("anthropic", "claude-sonnet-4-5")!;
-		sessionManager = noSession ? DefaultSessionManager.inMemory(tempDir) : DefaultSessionManager.create(tempDir);
+		sessionManager = noSession ? SessionManager.inMemory() : DefaultSessionManager.create(tempDir);
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		authStorage.setRuntimeApiKey("anthropic", API_KEY!);
 
@@ -103,14 +103,14 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 		expect(result.selectedText).toBe("Say hello");
 
 		expect(session.messages.length).toBe(0);
-		expect(session.sessionFile).not.toBeNull();
-		expect(existsSync(session.sessionFile!)).toBe(false);
+		expect(session.sessionRef).not.toBeNull();
+		expect(existsSync(session.sessionRef!)).toBe(false);
 	});
 
 	it("should support in-memory forking in --no-session mode", async () => {
 		await createSession(true);
 
-		expect(session.sessionFile).toBeUndefined();
+		expect(session.sessionRef).toBeUndefined();
 
 		await session.prompt("Say hi");
 		await session.agent.waitForIdle();
@@ -125,7 +125,7 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 		expect(result.selectedText).toBe("Say hi");
 
 		expect(session.messages.length).toBe(0);
-		expect(session.sessionFile).toBeUndefined();
+		expect(session.sessionRef).toBeUndefined();
 	});
 
 	it("should fork from middle of conversation", async () => {

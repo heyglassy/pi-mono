@@ -29,7 +29,7 @@ import { createAssistantMessageEventStream } from "@mariozechner/pi-ai";
 import { AgentSession, type AgentSessionEvent } from "../src/core/agent-session.js";
 import { AuthStorage } from "../src/core/auth-storage.js";
 import { ModelRegistry } from "../src/core/model-registry.js";
-import { DefaultSessionManager, type SessionManager } from "../src/core/session-manager.js";
+import { SessionManager } from "../src/core/session-manager.js";
 import type { Settings } from "../src/core/settings-manager.js";
 import { SettingsManager } from "../src/core/settings-manager.js";
 import type { ExtensionFactory, ResourceLoader } from "../src/index.js";
@@ -381,7 +381,7 @@ function createHarnessWithResourceLoader(
 		streamFn,
 	});
 
-	const sessionManager = DefaultSessionManager.inMemory();
+	const sessionManager = SessionManager.inMemory();
 	const settingsManager = SettingsManager.create(tempDir, tempDir);
 
 	if (options.settings) {

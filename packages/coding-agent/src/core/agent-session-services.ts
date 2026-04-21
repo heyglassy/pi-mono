@@ -2,13 +2,20 @@ import { join } from "node:path";
 import type { ThinkingLevel } from "@mariozechner/pi-agent-core";
 import type { Model } from "@mariozechner/pi-ai";
 import { getAgentDir } from "../config.js";
-import { AuthStorage } from "./auth-storage.js";
+import { createDefaultAuthStorage } from "../defaults/auth-storage.js";
+import { DefaultBashExecutor } from "../defaults/bash-executor.js";
+import { createDefaultModelRegistry } from "../defaults/model-registry.js";
+import { createDefaultSettingsManager } from "../defaults/settings-manager.js";
+import { DefaultToolProvider } from "../defaults/tool-provider.js";
+import type { AuthStorage } from "./auth-storage.js";
+import type { BashExecutor } from "./bash-executor-types.js";
 import type { SessionStartEvent, ToolDefinition } from "./extensions/index.js";
-import { ModelRegistry } from "./model-registry.js";
+import type { ModelRegistry } from "./model-registry.js";
 import { DefaultResourceLoader, type DefaultResourceLoaderOptions, type ResourceLoader } from "./resource-loader.js";
 import { type CreateAgentSessionResult, createAgentSession } from "./sdk.js";
 import type { SessionManager } from "./session-manager.js";
-import { SettingsManager } from "./settings-manager.js";
+import type { SettingsManager } from "./settings-manager.js";
+import type { ToolProvider } from "./tool-provider.js";
 
 /**
  * Non-fatal issues collected while creating services or sessions.
@@ -37,6 +44,8 @@ export interface CreateAgentSessionServicesOptions {
 	modelRegistry?: ModelRegistry;
 	extensionFlagValues?: Map<string, boolean | string>;
 	resourceLoaderOptions?: Omit<DefaultResourceLoaderOptions, "cwd" | "agentDir" | "settingsManager">;
+	toolProvider?: ToolProvider;
+	bashExecutor?: BashExecutor;
 }
 
 /**
@@ -69,6 +78,8 @@ export interface AgentSessionServices {
 	settingsManager: SettingsManager;
 	modelRegistry: ModelRegistry;
 	resourceLoader: ResourceLoader;
+	toolProvider?: ToolProvider;
+	bashExecutor?: BashExecutor;
 	diagnostics: AgentSessionRuntimeDiagnostic[];
 }
 
@@ -130,9 +141,10 @@ export async function createAgentSessionServices(
 ): Promise<AgentSessionServices> {
 	const cwd = options.cwd;
 	const agentDir = options.agentDir ?? getAgentDir();
-	const authStorage = options.authStorage ?? AuthStorage.create(join(agentDir, "auth.json"));
-	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
-	const modelRegistry = options.modelRegistry ?? ModelRegistry.create(authStorage, join(agentDir, "models.json"));
+	const authStorage = options.authStorage ?? createDefaultAuthStorage(join(agentDir, "auth.json"));
+	const settingsManager = options.settingsManager ?? createDefaultSettingsManager(cwd, agentDir);
+	const modelRegistry =
+		options.modelRegistry ?? createDefaultModelRegistry(authStorage, join(agentDir, "models.json"));
 	const resourceLoader = new DefaultResourceLoader({
 		...(options.resourceLoaderOptions ?? {}),
 		cwd,
@@ -164,6 +176,8 @@ export async function createAgentSessionServices(
 		settingsManager,
 		modelRegistry,
 		resourceLoader,
+		toolProvider: options.toolProvider ?? new DefaultToolProvider(),
+		bashExecutor: options.bashExecutor ?? new DefaultBashExecutor(),
 		diagnostics,
 	};
 }
@@ -179,13 +193,17 @@ export async function createAgentSessionFromServices(
 	options: CreateAgentSessionFromServicesOptions,
 ): Promise<CreateAgentSessionResult> {
 	return createAgentSession({
-		cwd: options.services.cwd,
-		agentDir: options.services.agentDir,
+		workspace: {
+			label: options.services.cwd,
+			rootPath: options.services.cwd,
+		},
 		authStorage: options.services.authStorage,
 		settingsManager: options.services.settingsManager,
 		modelRegistry: options.services.modelRegistry,
 		resourceLoader: options.services.resourceLoader,
 		sessionManager: options.sessionManager,
+		toolProvider: options.services.toolProvider,
+		bashExecutor: options.services.bashExecutor,
 		model: options.model,
 		thinkingLevel: options.thinkingLevel,
 		scopedModels: options.scopedModels,

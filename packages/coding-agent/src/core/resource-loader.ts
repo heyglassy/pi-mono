@@ -38,6 +38,77 @@ export interface ResourceLoader {
 	reload(): Promise<void>;
 }
 
+export interface InMemoryResourceLoaderOptions {
+	extensions?: LoadExtensionsResult;
+	skills?: Skill[];
+	skillDiagnostics?: ResourceDiagnostic[];
+	prompts?: PromptTemplate[];
+	promptDiagnostics?: ResourceDiagnostic[];
+	themes?: Theme[];
+	themeDiagnostics?: ResourceDiagnostic[];
+	agentsFiles?: Array<{ path: string; content: string }>;
+	systemPrompt?: string;
+	appendSystemPrompt?: string[];
+}
+
+export class InMemoryResourceLoader implements ResourceLoader {
+	private extensions: LoadExtensionsResult;
+	private skills: Skill[];
+	private skillDiagnostics: ResourceDiagnostic[];
+	private prompts: PromptTemplate[];
+	private promptDiagnostics: ResourceDiagnostic[];
+	private themes: Theme[];
+	private themeDiagnostics: ResourceDiagnostic[];
+	private agentsFiles: Array<{ path: string; content: string }>;
+	private systemPrompt?: string;
+	private appendSystemPrompt: string[];
+
+	constructor(options: InMemoryResourceLoaderOptions = {}) {
+		this.extensions = options.extensions ?? { extensions: [], errors: [], runtime: createExtensionRuntime() };
+		this.skills = options.skills ?? [];
+		this.skillDiagnostics = options.skillDiagnostics ?? [];
+		this.prompts = options.prompts ?? [];
+		this.promptDiagnostics = options.promptDiagnostics ?? [];
+		this.themes = options.themes ?? [];
+		this.themeDiagnostics = options.themeDiagnostics ?? [];
+		this.agentsFiles = options.agentsFiles ?? [];
+		this.systemPrompt = options.systemPrompt;
+		this.appendSystemPrompt = options.appendSystemPrompt ?? [];
+	}
+
+	getExtensions(): LoadExtensionsResult {
+		return this.extensions;
+	}
+
+	getSkills(): { skills: Skill[]; diagnostics: ResourceDiagnostic[] } {
+		return { skills: this.skills, diagnostics: this.skillDiagnostics };
+	}
+
+	getPrompts(): { prompts: PromptTemplate[]; diagnostics: ResourceDiagnostic[] } {
+		return { prompts: this.prompts, diagnostics: this.promptDiagnostics };
+	}
+
+	getThemes(): { themes: Theme[]; diagnostics: ResourceDiagnostic[] } {
+		return { themes: this.themes, diagnostics: this.themeDiagnostics };
+	}
+
+	getAgentsFiles(): { agentsFiles: Array<{ path: string; content: string }> } {
+		return { agentsFiles: this.agentsFiles };
+	}
+
+	getSystemPrompt(): string | undefined {
+		return this.systemPrompt;
+	}
+
+	getAppendSystemPrompt(): string[] {
+		return this.appendSystemPrompt;
+	}
+
+	extendResources(_paths: ResourceExtensionPaths): void {}
+
+	async reload(): Promise<void> {}
+}
+
 function resolvePromptInput(input: string | undefined, description: string): string | undefined {
 	if (!input) {
 		return undefined;

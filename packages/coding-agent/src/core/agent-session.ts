@@ -30,6 +30,7 @@ import { theme } from "../modes/interactive/theme/theme.js";
 import { stripFrontmatter } from "../utils/frontmatter.js";
 import { sleep } from "../utils/sleep.js";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.js";
+import type { BashExecutor } from "./bash-executor-types.js";
 import {
 	type CompactionResult,
 	calculateContextTokens,
@@ -78,9 +79,11 @@ import type { SettingsManager } from "./settings-manager.js";
 import type { SlashCommandInfo } from "./slash-commands.js";
 import { createSyntheticSourceInfo, type SourceInfo } from "./source-info.js";
 import { type BuildSystemPromptOptions, buildSystemPrompt } from "./system-prompt.js";
+import type { ToolProvider } from "./tool-provider.js";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.js";
 import { createAllToolDefinitions } from "./tools/index.js";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.js";
+import type { WorkspaceContext } from "./workspace.js";
 
 // ============================================================================
 // Skill Block Parsing
@@ -140,7 +143,9 @@ export interface AgentSessionConfig {
 	agent: Agent;
 	sessionManager: SessionManager;
 	settingsManager: SettingsManager;
-	cwd: string;
+	workspace?: WorkspaceContext;
+	/** @deprecated Use workspace.rootPath/workspace.label instead. */
+	cwd?: string;
 	/** Models to cycle through with Ctrl+P (from --models flag) */
 	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
 	/** Resource loader for skills, prompts, themes, context files, system prompt */
@@ -153,6 +158,10 @@ export interface AgentSessionConfig {
 	initialActiveToolNames?: string[];
 	/** Optional allowlist of tool names. When provided, only these tool names are exposed. */
 	allowedToolNames?: string[];
+	/** Provider for built-in tools. */
+	toolProvider?: ToolProvider;
+	/** Executor for direct bash commands. */
+	bashExecutor?: BashExecutor;
 	/**
 	 * Override base tools (useful for custom runtimes).
 	 *
@@ -279,6 +288,9 @@ export class AgentSession {
 	private _customTools: ToolDefinition[];
 	private _baseToolDefinitions: Map<string, ToolDefinition> = new Map();
 	private _cwd: string;
+	private _workspace?: WorkspaceContext;
+	private _toolProvider?: ToolProvider;
+	private _bashExecutor?: BashExecutor;
 	private _extensionRunnerRef?: { current?: ExtensionRunner };
 	private _initialActiveToolNames?: string[];
 	private _allowedToolNames?: Set<string>;
@@ -310,7 +322,10 @@ export class AgentSession {
 		this._scopedModels = config.scopedModels ?? [];
 		this._resourceLoader = config.resourceLoader;
 		this._customTools = config.customTools ?? [];
-		this._cwd = config.cwd;
+		this._workspace = config.workspace;
+		this._cwd = config.workspace?.rootPath ?? config.workspace?.label ?? config.cwd ?? this.sessionManager.getCwd();
+		this._toolProvider = config.toolProvider;
+		this._bashExecutor = config.bashExecutor;
 		this._modelRegistry = config.modelRegistry;
 		this._extensionRunnerRef = config.extensionRunnerRef;
 		this._initialActiveToolNames = config.initialActiveToolNames;
@@ -909,7 +924,7 @@ export class AgentSession {
 		const loadedContextFiles = this._resourceLoader.getAgentsFiles().agentsFiles;
 
 		this._baseSystemPromptOptions = {
-			cwd: this._cwd,
+			workspace: this._workspace ?? (this._cwd ? { label: this._cwd, rootPath: this._cwd } : undefined),
 			skills: loadedSkills,
 			contextFiles: loadedContextFiles,
 			customPrompt: loaderSystemPrompt,
@@ -2332,10 +2347,20 @@ export class AgentSession {
 						createToolDefinitionFromAgentTool(tool),
 					]),
 				)
-			: createAllToolDefinitions(this._cwd, {
-					read: { autoResizeImages },
-					bash: { commandPrefix: shellCommandPrefix, shellPath },
-				});
+			: this._toolProvider
+				? this._toolProvider.getToolDefinitions({
+						settingsManager: this.settingsManager,
+						workspace: this._workspace,
+					})
+				: this._cwd
+					? createAllToolDefinitions(this._cwd, {
+							read: { autoResizeImages },
+							bash: { commandPrefix: shellCommandPrefix, shellPath },
+						})
+					: {};
+		if (baseToolDefinitions instanceof Promise) {
+			throw new Error("ToolProvider.getToolDefinitions() must be synchronous when used from AgentSession");
+		}
 
 		this._baseToolDefinitions = new Map(
 			Object.entries(baseToolDefinitions).map(([name, tool]) => [name, tool as ToolDefinition]),
@@ -2361,9 +2386,10 @@ export class AgentSession {
 		this._bindExtensionCore(this._extensionRunner);
 		this._applyExtensionBindings(this._extensionRunner);
 
-		const defaultActiveToolNames = this._baseToolsOverride
-			? Object.keys(this._baseToolsOverride)
-			: ["read", "bash", "edit", "write"];
+		const defaultActiveToolNames =
+			this._baseToolsOverride || this._toolProvider
+				? Object.keys(baseToolDefinitions)
+				: ["read", "bash", "edit", "write"];
 		const baseActiveToolNames = options.activeToolNames ?? defaultActiveToolNames;
 		this._refreshToolRegistry({
 			activeToolNames: baseActiveToolNames,
@@ -2554,21 +2580,42 @@ export class AgentSession {
 	): Promise<BashResult> {
 		this._bashAbortController = new AbortController();
 
-		// Apply command prefix if configured (e.g., "shopt -s expand_aliases" for alias support)
-		const prefix = this.settingsManager.getShellCommandPrefix();
-		const shellPath = this.settingsManager.getShellPath();
-		const resolvedCommand = prefix ? `${prefix}\n${command}` : command;
-
 		try {
-			const result = await executeBashWithOperations(
-				resolvedCommand,
-				this.sessionManager.getCwd(),
-				options?.operations ?? createLocalBashOperations({ shellPath }),
-				{
-					onChunk,
-					signal: this._bashAbortController.signal,
-				},
-			);
+			let result: BashResult;
+			if (options?.operations) {
+				// Backward-compatible escape hatch for callers that inject raw bash operations.
+				const prefix = this.settingsManager.getShellCommandPrefix();
+				const resolvedCommand = prefix ? `${prefix}\n${command}` : command;
+				result = await executeBashWithOperations(
+					resolvedCommand,
+					this.sessionManager.getCwd(),
+					options.operations,
+					{
+						onChunk,
+						signal: this._bashAbortController.signal,
+					},
+				);
+			} else if (this._bashExecutor) {
+				result = await this._bashExecutor.execute(command, onChunk, {
+					settingsManager: this.settingsManager,
+					workspace: this._workspace,
+				});
+			} else if (this._cwd) {
+				const prefix = this.settingsManager.getShellCommandPrefix();
+				const shellPath = this.settingsManager.getShellPath();
+				const resolvedCommand = prefix ? `${prefix}\n${command}` : command;
+				result = await executeBashWithOperations(
+					resolvedCommand,
+					this.sessionManager.getCwd(),
+					createLocalBashOperations({ shellPath }),
+					{
+						onChunk,
+						signal: this._bashAbortController.signal,
+					},
+				);
+			} else {
+				throw new Error("No bash executor configured for this session");
+			}
 
 			this.recordBashResult(command, result, options);
 			return result;

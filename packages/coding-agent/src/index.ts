@@ -23,6 +23,7 @@ export {
 	InMemoryAuthStorageBackend,
 	type OAuthCredential,
 } from "./core/auth-storage.js";
+export type { BashExecutor, BashExecutorContext } from "./core/bash-executor-types.js";
 // Compaction
 export {
 	type BranchPreparation,
@@ -157,7 +158,7 @@ export type {
 } from "./core/package-manager.js";
 export { DefaultPackageManager } from "./core/package-manager.js";
 export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.js";
-export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.js";
+export { DefaultResourceLoader, InMemoryResourceLoader, loadProjectContextFiles } from "./core/resource-loader.js";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,
@@ -227,6 +228,7 @@ export {
 	type SkillFrontmatter,
 } from "./core/skills.js";
 export { createSyntheticSourceInfo } from "./core/source-info.js";
+export type { ToolProvider, ToolProviderContext } from "./core/tool-provider.js";
 // Tools
 export {
 	type BashOperations,
@@ -277,6 +279,19 @@ export {
 	type WriteToolOptions,
 	withFileMutationQueue,
 } from "./core/tools/index.js";
+export type { WorkspaceContext } from "./core/workspace.js";
+export {
+	type CreateDefaultAgentSessionOptions,
+	createDefaultAgentSession,
+	createDefaultAgentSessionServices,
+	createDefaultAuthStorage,
+	createDefaultModelRegistry,
+	createDefaultSettingsManager,
+	DefaultBashExecutor,
+	DefaultSessionRepository,
+	DefaultToolProvider,
+	type DefaultToolProviderOptions,
+} from "./defaults/index.js";
 // Main entry point
 export { type MainOptions, main } from "./main.js";
 // Run modes for programmatic SDK usage

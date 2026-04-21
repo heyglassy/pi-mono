@@ -1,20 +1,19 @@
-import { join } from "node:path";
 import { Agent, type AgentMessage, type ThinkingLevel } from "@mariozechner/pi-agent-core";
 import { type Message, type Model, streamSimple } from "@mariozechner/pi-ai";
-import { getAgentDir, getDocsPath } from "../config.js";
+import { getDocsPath } from "../config.js";
 import { AgentSession } from "./agent-session.js";
 import { AuthStorage } from "./auth-storage.js";
+import type { BashExecutor } from "./bash-executor-types.js";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.js";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.js";
 import { convertToLlm } from "./messages.js";
 import { ModelRegistry } from "./model-registry.js";
 import { findInitialModel } from "./model-resolver.js";
-import type { ResourceLoader } from "./resource-loader.js";
-import { DefaultResourceLoader } from "./resource-loader.js";
-import { getDefaultSessionDir, SessionManager } from "./session-manager.js";
+import { InMemoryResourceLoader, type ResourceLoader } from "./resource-loader.js";
+import { SessionManager } from "./session-manager.js";
 import { SettingsManager } from "./settings-manager.js";
 import { isInstallTelemetryEnabled } from "./telemetry.js";
-import { time } from "./timings.js";
+import type { ToolProvider } from "./tool-provider.js";
 import {
 	createBashTool,
 	createCodingTools,
@@ -28,16 +27,18 @@ import {
 	type ToolName,
 	withFileMutationQueue,
 } from "./tools/index.js";
+import type { WorkspaceContext } from "./workspace.js";
 
 export interface CreateAgentSessionOptions {
-	/** Working directory for project-local discovery. Default: process.cwd() */
+	/** Logical workspace information for prompts and tool providers. */
+	workspace?: WorkspaceContext;
+	/** @deprecated Use workspace.rootPath/workspace.label instead. */
 	cwd?: string;
-	/** Global config directory. Default: ~/.pi/agent */
+	/** @deprecated Local-default wrappers own agentDir; retained for compatibility. */
 	agentDir?: string;
-
-	/** Auth storage for credentials. Default: AuthStorage.create(agentDir/auth.json) */
+	/** Auth storage for credentials. Default: AuthStorage.inMemory() */
 	authStorage?: AuthStorage;
-	/** Model registry. Default: ModelRegistry.create(authStorage, agentDir/models.json) */
+	/** Model registry. Default: ModelRegistry.inMemory(authStorage) */
 	modelRegistry?: ModelRegistry;
 
 	/** Model to use. Default: from settings, else first available */
@@ -58,14 +59,18 @@ export interface CreateAgentSessionOptions {
 	/** Custom tools to register (in addition to built-in tools). */
 	customTools?: ToolDefinition[];
 
-	/** Resource loader. When omitted, DefaultResourceLoader is used. */
+	/** Resource loader. When omitted, InMemoryResourceLoader is used. */
 	resourceLoader?: ResourceLoader;
 
-	/** Session manager. Default: SessionManager.create(cwd) */
+	/** Session manager. Default: SessionManager.inMemory(workspace?.rootPath ?? "") */
 	sessionManager?: SessionManager;
 
-	/** Settings manager. Default: SettingsManager.create(cwd, agentDir) */
+	/** Settings manager. Default: SettingsManager.inMemory() */
 	settingsManager?: SettingsManager;
+	/** Built-in tool provider. When omitted, no local built-in tools are injected. */
+	toolProvider?: ToolProvider;
+	/** Direct bash executor used by executeBash(). */
+	bashExecutor?: BashExecutor;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
 }
@@ -111,10 +116,6 @@ export {
 };
 
 // Helper Functions
-
-function getDefaultAgentDir(): string {
-	return getAgentDir();
-}
 
 function getOpenRouterAttributionHeaders(
 	model: Model<any>,
@@ -169,23 +170,31 @@ function getOpenRouterAttributionHeaders(
  * ```
  */
 export async function createAgentSession(options: CreateAgentSessionOptions = {}): Promise<CreateAgentSessionResult> {
-	const cwd = options.cwd ?? options.sessionManager?.getCwd() ?? process.cwd();
-	const agentDir = options.agentDir ?? getDefaultAgentDir();
+	const workspace =
+		options.workspace ??
+		(options.cwd
+			? {
+					label: options.cwd,
+					rootPath: options.cwd,
+				}
+			: options.sessionManager?.getCwd()
+				? {
+						label: options.sessionManager.getCwd(),
+						rootPath: options.sessionManager.getCwd(),
+					}
+				: undefined);
 	let resourceLoader = options.resourceLoader;
 
-	// Use provided or create AuthStorage and ModelRegistry
-	const authPath = options.agentDir ? join(agentDir, "auth.json") : undefined;
-	const modelsPath = options.agentDir ? join(agentDir, "models.json") : undefined;
-	const authStorage = options.authStorage ?? AuthStorage.create(authPath);
-	const modelRegistry = options.modelRegistry ?? ModelRegistry.create(authStorage, modelsPath);
+	// Use provided or create pure in-process services by default.
+	const authStorage = options.authStorage ?? AuthStorage.inMemory();
+	const modelRegistry = options.modelRegistry ?? ModelRegistry.inMemory(authStorage);
 
-	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
-	const sessionManager = options.sessionManager ?? SessionManager.create(cwd, getDefaultSessionDir(cwd, agentDir));
+	const settingsManager = options.settingsManager ?? SettingsManager.inMemory();
+	const sessionManager = options.sessionManager ?? SessionManager.inMemory(workspace?.rootPath ?? "");
 
 	if (!resourceLoader) {
-		resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager });
+		resourceLoader = new InMemoryResourceLoader();
 		await resourceLoader.reload();
-		time("resourceLoader.reload");
 	}
 
 	// Check if session has existing data to restore
@@ -219,7 +228,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		});
 		model = result.model;
 		if (!model) {
-			modelFallbackMessage = `No models available. Use /login or set an API key environment variable. See ${join(getDocsPath(), "providers.md")}. Then use /model to select a model.`;
+			modelFallbackMessage = `No models available. Use /login or set an API key environment variable. See ${getDocsPath()}/providers.md. Then use /model to select a model.`;
 		} else if (modelFallbackMessage) {
 			modelFallbackMessage += `. Using ${model.provider}/${model.id}`;
 		}
@@ -360,11 +369,13 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		agent,
 		sessionManager,
 		settingsManager,
-		cwd,
+		workspace,
 		scopedModels: options.scopedModels,
 		resourceLoader,
 		customTools: options.customTools,
 		modelRegistry,
+		toolProvider: options.toolProvider,
+		bashExecutor: options.bashExecutor,
 		initialActiveToolNames,
 		allowedToolNames: options.tools,
 		extensionRunnerRef,

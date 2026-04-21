@@ -4,6 +4,7 @@
 
 import { getDocsPath, getExamplesPath, getReadmePath } from "../config.js";
 import { formatSkillsForPrompt, type Skill } from "./skills.js";
+import type { WorkspaceContext } from "./workspace.js";
 
 export interface BuildSystemPromptOptions {
 	/** Custom system prompt (replaces default). */
@@ -16,8 +17,10 @@ export interface BuildSystemPromptOptions {
 	promptGuidelines?: string[];
 	/** Text to append to system prompt. */
 	appendSystemPrompt?: string;
-	/** Working directory. */
-	cwd: string;
+	/** Workspace context. */
+	workspace?: WorkspaceContext;
+	/** @deprecated Use workspace instead. */
+	cwd?: string;
 	/** Pre-loaded context files. */
 	contextFiles?: Array<{ path: string; content: string }>;
 	/** Pre-loaded skills. */
@@ -32,12 +35,13 @@ export function buildSystemPrompt(options: BuildSystemPromptOptions): string {
 		toolSnippets,
 		promptGuidelines,
 		appendSystemPrompt,
+		workspace,
 		cwd,
 		contextFiles: providedContextFiles,
 		skills: providedSkills,
 	} = options;
-	const resolvedCwd = cwd;
-	const promptCwd = resolvedCwd.replace(/\\/g, "/");
+	const workspaceLabel = workspace?.label ?? cwd;
+	const promptCwd = workspaceLabel?.replace(/\\/g, "/");
 
 	const now = new Date();
 	const year = now.getFullYear();
@@ -74,7 +78,9 @@ export function buildSystemPrompt(options: BuildSystemPromptOptions): string {
 
 		// Add date and working directory last
 		prompt += `\nCurrent date: ${date}`;
-		prompt += `\nCurrent working directory: ${promptCwd}`;
+		if (promptCwd) {
+			prompt += `\nCurrent working directory: ${promptCwd}`;
+		}
 
 		return prompt;
 	}
@@ -166,7 +172,9 @@ Pi documentation (read only when the user asks about pi itself, its SDK, extensi
 
 	// Add date and working directory last
 	prompt += `\nCurrent date: ${date}`;
-	prompt += `\nCurrent working directory: ${promptCwd}`;
+	if (promptCwd) {
+		prompt += `\nCurrent working directory: ${promptCwd}`;
+	}
 
 	return prompt;
 }

@@ -26,6 +26,7 @@ export {
 	createAgentSessionServices,
 } from "./agent-session-services.js";
 export { type BashExecutorOptions, type BashResult, executeBashWithOperations } from "./bash-executor.js";
+export type { BashExecutor, BashExecutorContext } from "./bash-executor-types.js";
 export type { CompactionResult } from "./compaction/index.js";
 export { createEventBus, type EventBus, type EventBusController } from "./event-bus.js";
 // Extensions system
@@ -75,3 +76,5 @@ export {
 	type WorkingIndicatorOptions,
 } from "./extensions/index.js";
 export { createSyntheticSourceInfo } from "./source-info.js";
+export type { ToolProvider, ToolProviderContext } from "./tool-provider.js";
+export type { WorkspaceContext } from "./workspace.js";

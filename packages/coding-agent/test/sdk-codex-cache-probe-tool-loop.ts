@@ -18,7 +18,7 @@ import type { ToolDefinition } from "../src/core/extensions/types.js";
 import { ModelRegistry } from "../src/core/model-registry.js";
 import type { ResourceLoader } from "../src/core/resource-loader.js";
 import { createAgentSession } from "../src/core/sdk.js";
-import { SessionManager } from "../src/core/session-manager.js";
+import { DefaultSessionManager } from "../src/core/session-manager.js";
 import { SettingsManager } from "../src/core/settings-manager.js";
 
 type Transport = "sse" | "websocket" | "auto";
@@ -229,7 +229,7 @@ async function main(): Promise<void> {
 		thinkingLevel: "medium",
 		customTools: [deterministicProbeTool() as unknown as ToolDefinition],
 		resourceLoader,
-		sessionManager: SessionManager.open(args.sessionPath),
+		sessionManager: DefaultSessionManager.open(args.sessionPath),
 		settingsManager,
 		authStorage,
 		modelRegistry,

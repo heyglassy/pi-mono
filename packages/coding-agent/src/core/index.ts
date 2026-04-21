@@ -74,11 +74,11 @@ export {
 	type TurnStartEvent,
 	type WorkingIndicatorOptions,
 } from "./extensions/index.js";
+export { DefaultSessionManager, type SessionManager } from "./session-manager.js";
 export { createSyntheticSourceInfo } from "./source-info.js";
 export {
 	buildSessionSnapshot,
 	DefaultStateManager,
-	type Session,
 	SessionImportFileNotFoundError,
 	type SessionSnapshot,
 	type StateManager,

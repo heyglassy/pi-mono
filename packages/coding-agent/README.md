@@ -411,12 +411,12 @@ See [docs/packages.md](docs/packages.md).
 ### SDK
 
 ```typescript
-import { AuthStorage, createAgentSession, ModelRegistry, SessionManager } from "@mariozechner/pi-coding-agent";
+import { AuthStorage, createAgentSession, ModelRegistry, DefaultSessionManager } from "@mariozechner/pi-coding-agent";
 
 const authStorage = AuthStorage.create();
 const modelRegistry = ModelRegistry.create(authStorage);
 const { session } = await createAgentSession({
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   authStorage,
   modelRegistry,
 });

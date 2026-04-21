@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { findMostRecentSession, loadEntriesFromFile, SessionManager } from "../../src/core/session-manager.js";
+import { DefaultSessionManager, findMostRecentSession, loadEntriesFromFile } from "../../src/core/session-manager.js";
 
 describe("loadEntriesFromFile", () => {
 	let tempDir: string;
@@ -142,7 +142,7 @@ describe("SessionManager.setSessionFile with corrupted files", () => {
 		const emptyFile = join(tempDir, "empty.jsonl");
 		writeFileSync(emptyFile, "");
 
-		const sm = SessionManager.open(emptyFile, tempDir);
+		const sm = DefaultSessionManager.open(emptyFile, tempDir);
 
 		// Should have created a new session with valid header
 		expect(sm.getSessionId()).toBeTruthy();
@@ -166,7 +166,7 @@ describe("SessionManager.setSessionFile with corrupted files", () => {
 			'{"type":"message","id":"abc","parentId":"orphaned","timestamp":"2025-01-01T00:00:00Z","message":{"role":"assistant","content":"test"}}\n',
 		);
 
-		const sm = SessionManager.open(noHeaderFile, tempDir);
+		const sm = DefaultSessionManager.open(noHeaderFile, tempDir);
 
 		// Should have created a new session with valid header
 		expect(sm.getSessionId()).toBeTruthy();
@@ -186,7 +186,7 @@ describe("SessionManager.setSessionFile with corrupted files", () => {
 		const explicitPath = join(tempDir, "my-session.jsonl");
 		writeFileSync(explicitPath, "");
 
-		const sm = SessionManager.open(explicitPath, tempDir);
+		const sm = DefaultSessionManager.open(explicitPath, tempDir);
 
 		// The session file path should be preserved
 		expect(sm.getSessionFile()).toBe(explicitPath);
@@ -197,11 +197,11 @@ describe("SessionManager.setSessionFile with corrupted files", () => {
 		writeFileSync(corruptedFile, "garbage content\n");
 
 		// First open recovers the file
-		const sm1 = SessionManager.open(corruptedFile, tempDir);
+		const sm1 = DefaultSessionManager.open(corruptedFile, tempDir);
 		const sessionId = sm1.getSessionId();
 
 		// Second open should load the recovered file successfully
-		const sm2 = SessionManager.open(corruptedFile, tempDir);
+		const sm2 = DefaultSessionManager.open(corruptedFile, tempDir);
 		expect(sm2.getSessionId()).toBe(sessionId);
 		expect(sm2.getHeader()?.type).toBe("session");
 	});

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Renamed the file-backed/in-memory `SessionManager` class to `DefaultSessionManager` and promoted `SessionManager` to the shared instance interface used across the SDK and runtime. Update factory/list/open calls to `DefaultSessionManager.*`, and use `SessionManager` for typed session handles and method signatures.
+
 ## [0.68.0] - 2026-04-20
 
 ### New Features

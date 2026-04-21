@@ -4,7 +4,12 @@
  * Context files provide project-specific instructions loaded into the system prompt.
  */
 
-import { createAgentSession, DefaultResourceLoader, getAgentDir, SessionManager } from "@mariozechner/pi-coding-agent";
+import {
+	createAgentSession,
+	DefaultResourceLoader,
+	DefaultSessionManager,
+	getAgentDir,
+} from "@mariozechner/pi-coding-agent";
 
 // Disable context files entirely by returning an empty list in agentsFilesOverride.
 const loader = new DefaultResourceLoader({
@@ -36,7 +41,7 @@ for (const file of discovered) {
 
 await createAgentSession({
 	resourceLoader: loader,
-	sessionManager: SessionManager.inMemory(),
+	sessionManager: DefaultSessionManager.inMemory(),
 });
 
 console.log(`Session created with ${discovered.length + 1} context files`);

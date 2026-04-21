@@ -6,7 +6,7 @@ import { Type } from "@sinclair/typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DefaultResourceLoader } from "../../../src/core/resource-loader.js";
 import { createAgentSession } from "../../../src/core/sdk.js";
-import { SessionManager } from "../../../src/core/session-manager.js";
+import { DefaultSessionManager } from "../../../src/core/session-manager.js";
 import { SettingsManager } from "../../../src/core/settings-manager.js";
 
 describe("regression #2835: tool allowlists filter extension tools", () => {
@@ -27,7 +27,7 @@ describe("regression #2835: tool allowlists filter extension tools", () => {
 
 	async function createSession(allowedToolNames?: string[]) {
 		const settingsManager = SettingsManager.create(tempDir, agentDir);
-		const sessionManager = SessionManager.inMemory(tempDir);
+		const sessionManager = DefaultSessionManager.inMemory(tempDir);
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: tempDir,
 			agentDir,

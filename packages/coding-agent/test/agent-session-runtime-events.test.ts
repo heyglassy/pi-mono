@@ -10,7 +10,7 @@ import {
 	createAgentSessionServices,
 } from "../src/core/agent-session-runtime.js";
 import { AuthStorage } from "../src/core/auth-storage.js";
-import { SessionManager } from "../src/core/session-manager.js";
+import { DefaultSessionManager } from "../src/core/session-manager.js";
 import type {
 	ExtensionFactory,
 	SessionBeforeForkEvent,
@@ -74,7 +74,7 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		const runtimeHost = await createAgentSessionRuntime(createRuntime, {
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.create(tempDir),
+			sessionManager: DefaultSessionManager.create(tempDir),
 		});
 		await runtimeHost.session.bindExtensions({});
 

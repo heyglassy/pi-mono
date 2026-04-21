@@ -6,15 +6,14 @@ import { type ExportOptions, exportSessionToHtml } from "./export-html/index.js"
 import { assertSessionCwdExists } from "./session-cwd.js";
 import {
 	CURRENT_SESSION_VERSION,
+	DefaultSessionManager,
 	type SessionContext,
 	type SessionEntry,
 	type SessionInfo,
 	type SessionListProgress,
-	SessionManager,
+	type SessionManager,
 	type SessionTreeNode,
 } from "./session-manager.js";
-
-export type Session = SessionManager;
 
 export interface SessionSnapshot {
 	cwd: string;
@@ -42,7 +41,7 @@ export interface OpenSessionOptions {
 }
 
 export interface ForkSessionResult {
-	session: Session;
+	session: SessionManager;
 	cwd: string;
 	selectedText?: string;
 }
@@ -53,12 +52,12 @@ export interface ImportJsonlOptions {
 }
 
 export interface StateManager {
-	createSession(cwd: string, sessionDir?: string): Session;
-	openSession(sessionPath: string, options?: OpenSessionOptions): Session;
+	createSession(cwd: string, sessionDir?: string): SessionManager;
+	openSession(sessionPath: string, options?: OpenSessionOptions): SessionManager;
 	listSessions(options: ListSessionsOptions): Promise<SessionInfo[]>;
 	renameSession(sessionPath: string, name: string, options?: OpenSessionOptions): void;
 	forkSession(
-		session: Session,
+		session: SessionManager,
 		entryId: string,
 		options?: {
 			cwd?: string;
@@ -66,10 +65,10 @@ export interface StateManager {
 			position?: "before" | "at";
 		},
 	): ForkSessionResult;
-	importJsonl(inputPath: string, options: ImportJsonlOptions): Session;
-	exportJsonl(session: Session, outputPath?: string): string;
-	exportHtml(session: Session, state?: AgentState, options?: ExportOptions | string): Promise<string>;
-	validateSessionCwd(session: Pick<Session, "getCwd" | "getSessionFile">, fallbackCwd: string): void;
+	importJsonl(inputPath: string, options: ImportJsonlOptions): SessionManager;
+	exportJsonl(session: SessionManager, outputPath?: string): string;
+	exportHtml(session: SessionManager, state?: AgentState, options?: ExportOptions | string): Promise<string>;
+	validateSessionCwd(session: Pick<SessionManager, "getCwd" | "getSessionFile">, fallbackCwd: string): void;
 	activateCwd(cwd: string): void;
 }
 
@@ -95,7 +94,7 @@ function extractUserMessageText(content: string | (TextContent | ImageContent)[]
 }
 
 export function buildSessionSnapshot(session: {
-	sessionManager: Session;
+	sessionManager: SessionManager;
 	sessionId: string;
 	sessionName?: string;
 }): SessionSnapshot {
@@ -114,19 +113,19 @@ export function buildSessionSnapshot(session: {
 }
 
 export class DefaultStateManager implements StateManager {
-	createSession(cwd: string, sessionDir?: string): Session {
-		return SessionManager.create(cwd, sessionDir);
+	createSession(cwd: string, sessionDir?: string): SessionManager {
+		return DefaultSessionManager.create(cwd, sessionDir);
 	}
 
-	openSession(sessionPath: string, options: OpenSessionOptions = {}): Session {
-		return SessionManager.open(sessionPath, options.sessionDir, options.cwdOverride);
+	openSession(sessionPath: string, options: OpenSessionOptions = {}): SessionManager {
+		return DefaultSessionManager.open(sessionPath, options.sessionDir, options.cwdOverride);
 	}
 
 	async listSessions(options: ListSessionsOptions): Promise<SessionInfo[]> {
 		if (options.scope === "all") {
-			return SessionManager.listAll(options.onProgress);
+			return DefaultSessionManager.listAll(options.onProgress);
 		}
-		return SessionManager.list(options.cwd, options.sessionDir, options.onProgress);
+		return DefaultSessionManager.list(options.cwd, options.sessionDir, options.onProgress);
 	}
 
 	renameSession(sessionPath: string, name: string, options: OpenSessionOptions = {}): void {
@@ -146,7 +145,7 @@ export class DefaultStateManager implements StateManager {
 	}
 
 	forkSession(
-		session: Session,
+		session: SessionManager,
 		entryId: string,
 		options: {
 			cwd?: string;
@@ -200,7 +199,7 @@ export class DefaultStateManager implements StateManager {
 		return { session, cwd, selectedText };
 	}
 
-	importJsonl(inputPath: string, options: ImportJsonlOptions): Session {
+	importJsonl(inputPath: string, options: ImportJsonlOptions): SessionManager {
 		const resolvedPath = resolve(inputPath);
 		if (!existsSync(resolvedPath)) {
 			throw new SessionImportFileNotFoundError(resolvedPath);
@@ -222,7 +221,7 @@ export class DefaultStateManager implements StateManager {
 		});
 	}
 
-	exportJsonl(session: Session, outputPath?: string): string {
+	exportJsonl(session: SessionManager, outputPath?: string): string {
 		const filePath = resolve(outputPath ?? `session-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`);
 		const dir = dirname(filePath);
 		if (!existsSync(dir)) {
@@ -249,11 +248,11 @@ export class DefaultStateManager implements StateManager {
 		return filePath;
 	}
 
-	exportHtml(session: Session, state?: AgentState, options?: ExportOptions | string): Promise<string> {
+	exportHtml(session: SessionManager, state?: AgentState, options?: ExportOptions | string): Promise<string> {
 		return exportSessionToHtml(session, state, options);
 	}
 
-	validateSessionCwd(session: Pick<Session, "getCwd" | "getSessionFile">, fallbackCwd: string): void {
+	validateSessionCwd(session: Pick<SessionManager, "getCwd" | "getSessionFile">, fallbackCwd: string): void {
 		assertSessionCwdExists(session, fallbackCwd);
 	}
 

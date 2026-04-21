@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createExtensionRuntime } from "../src/core/extensions/loader.js";
 import type { ResourceLoader } from "../src/core/resource-loader.js";
 import { createAgentSession } from "../src/core/sdk.js";
-import { SessionManager } from "../src/core/session-manager.js";
+import { DefaultSessionManager } from "../src/core/session-manager.js";
 import { createSyntheticSourceInfo } from "../src/core/source-info.js";
 
 describe("createAgentSession skills option", () => {
@@ -42,7 +42,7 @@ This is a test skill.
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.inMemory(),
+			sessionManager: DefaultSessionManager.inMemory(),
 		});
 
 		// Skills should be discovered and exposed on the session
@@ -66,7 +66,7 @@ This is a test skill.
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.inMemory(),
+			sessionManager: DefaultSessionManager.inMemory(),
 			resourceLoader,
 		});
 
@@ -100,7 +100,7 @@ This is a test skill.
 		const { session } = await createAgentSession({
 			cwd: tempDir,
 			agentDir: tempDir,
-			sessionManager: SessionManager.inMemory(),
+			sessionManager: DefaultSessionManager.inMemory(),
 			resourceLoader,
 		});
 

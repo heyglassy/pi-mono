@@ -1012,15 +1012,15 @@ if (result.cancelled) {
 }
 ```
 
-To discover available sessions, use the static `SessionManager.list()` or `SessionManager.listAll()` methods:
+To discover available sessions, use the static `DefaultSessionManager.list()` or `DefaultSessionManager.listAll()` methods:
 
 ```typescript
-import { SessionManager } from "@mariozechner/pi-coding-agent";
+import { DefaultSessionManager } from "@mariozechner/pi-coding-agent";
 
 pi.registerCommand("switch", {
   description: "Switch to another session",
   handler: async (args, ctx) => {
-    const sessions = await SessionManager.list(ctx.cwd);
+    const sessions = await DefaultSessionManager.list(ctx.cwd);
     if (sessions.length === 0) return;
     const choice = await ctx.ui.select(
       "Pick session:",

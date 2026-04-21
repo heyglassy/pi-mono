@@ -7,8 +7,9 @@ import type { SessionStartEvent, ToolDefinition } from "./extensions/index.js";
 import { ModelRegistry } from "./model-registry.js";
 import { DefaultResourceLoader, type DefaultResourceLoaderOptions, type ResourceLoader } from "./resource-loader.js";
 import { type CreateAgentSessionResult, createAgentSession } from "./sdk.js";
+import type { SessionManager } from "./session-manager.js";
 import { SettingsManager } from "./settings-manager.js";
-import { DefaultStateManager, type Session, type StateManager } from "./state-manager.js";
+import { DefaultStateManager, type StateManager } from "./state-manager.js";
 
 /**
  * Non-fatal issues collected while creating services or sessions.
@@ -49,7 +50,7 @@ export interface CreateAgentSessionServicesOptions {
  */
 export interface CreateAgentSessionFromServicesOptions {
 	services: AgentSessionServices;
-	sessionManager: Session;
+	sessionManager: SessionManager;
 	sessionStartEvent?: SessionStartEvent;
 	model?: Model<any>;
 	thinkingLevel?: ThinkingLevel;

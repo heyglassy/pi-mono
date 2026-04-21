@@ -29,7 +29,7 @@ Existing sessions are automatically migrated to the current version (v3) when lo
 ## Source Files
 
 Source on GitHub ([pi-mono](https://github.com/badlogic/pi-mono)):
-- [`packages/coding-agent/src/core/session-manager.ts`](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/core/session-manager.ts) - Session entry types and SessionManager
+- [`packages/coding-agent/src/core/session-manager.ts`](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/core/session-manager.ts) - Session entry types, the `SessionManager` interface, and `DefaultSessionManager`
 - [`packages/coding-agent/src/core/messages.ts`](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/core/messages.ts) - Extended message types (BashExecutionMessage, CustomMessage, etc.)
 - [`packages/ai/src/types.ts`](https://github.com/badlogic/pi-mono/blob/main/packages/ai/src/types.ts) - Base message types (UserMessage, AssistantMessage, ToolResultMessage)
 - [`packages/agent/src/types.ts`](https://github.com/badlogic/pi-mono/blob/main/packages/agent/src/types.ts) - AgentMessage union type
@@ -358,27 +358,27 @@ for (const line of lines) {
 }
 ```
 
-## SessionManager API
+## Session API
 
-Key methods for working with sessions programmatically.
+Use `DefaultSessionManager` for file-backed/in-memory session creation and `SessionManager` for the shared instance contract.
 
-### Static Creation Methods
-- `SessionManager.create(cwd, sessionDir?)` - New session
-- `SessionManager.open(path, sessionDir?)` - Open existing session file
-- `SessionManager.continueRecent(cwd, sessionDir?)` - Continue most recent or create new
-- `SessionManager.inMemory(cwd?)` - No file persistence
-- `SessionManager.forkFrom(sourcePath, targetCwd, sessionDir?)` - Fork session from another project
+### DefaultSessionManager Static Creation Methods
+- `DefaultSessionManager.create(cwd, sessionDir?)` - New session
+- `DefaultSessionManager.open(path, sessionDir?)` - Open existing session file
+- `DefaultSessionManager.continueRecent(cwd, sessionDir?)` - Continue most recent or create new
+- `DefaultSessionManager.inMemory(cwd?)` - No file persistence
+- `DefaultSessionManager.forkFrom(sourcePath, targetCwd, sessionDir?)` - Fork session from another project
 
-### Static Listing Methods
-- `SessionManager.list(cwd, sessionDir?, onProgress?)` - List sessions for a directory
-- `SessionManager.listAll(onProgress?)` - List all sessions across all projects
+### DefaultSessionManager Static Listing Methods
+- `DefaultSessionManager.list(cwd, sessionDir?, onProgress?)` - List sessions for a directory
+- `DefaultSessionManager.listAll(onProgress?)` - List all sessions across all projects
 
-### Instance Methods - Session Management
+### SessionManager Instance Methods - Session Management
 - `newSession(options?)` - Start a new session (options: `{ parentSession?: string }`)
 - `setSessionFile(path)` - Switch to a different session file
 - `createBranchedSession(leafId)` - Extract branch to new session file
 
-### Instance Methods - Appending (all return entry ID)
+### SessionManager Instance Methods - Appending (all return entry ID)
 - `appendMessage(message)` - Add message
 - `appendThinkingLevelChange(level)` - Record thinking change
 - `appendModelChange(provider, modelId)` - Record model change
@@ -388,7 +388,7 @@ Key methods for working with sessions programmatically.
 - `appendCustomMessageEntry(customType, content, display, details?)` - Extension message (in context)
 - `appendLabelChange(targetId, label)` - Set/clear label
 
-### Instance Methods - Tree Navigation
+### SessionManager Instance Methods - Tree Navigation
 - `getLeafId()` - Current position
 - `getLeafEntry()` - Get current leaf entry
 - `getEntry(id)` - Get entry by ID
@@ -400,7 +400,7 @@ Key methods for working with sessions programmatically.
 - `resetLeaf()` - Reset leaf to null (before any entries)
 - `branchWithSummary(entryId, summary, details?, fromHook?)` - Branch with context summary
 
-### Instance Methods - Context & Info
+### SessionManager Instance Methods - Context & Info
 - `buildSessionContext()` - Get messages, thinkingLevel, and model for LLM
 - `getEntries()` - All entries (excluding header)
 - `getHeader()` - Session header metadata

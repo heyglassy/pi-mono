@@ -4,8 +4,7 @@ import { basename, join } from "path";
 import { APP_NAME, getExportTemplateDir } from "../../config.js";
 import { getResolvedThemeColors, getThemeExportColors } from "../../modes/interactive/theme/theme.js";
 import type { ToolDefinition } from "../extensions/types.js";
-import type { SessionEntry } from "../session-manager.js";
-import { SessionManager } from "../session-manager.js";
+import { DefaultSessionManager, type SessionEntry, type SessionManager } from "../session-manager.js";
 
 /**
  * Interface for rendering custom tools to HTML.
@@ -291,7 +290,7 @@ export async function exportFromFile(inputPath: string, options?: ExportOptions 
 		throw new Error(`File not found: ${inputPath}`);
 	}
 
-	const sm = SessionManager.open(inputPath);
+	const sm = DefaultSessionManager.open(inputPath);
 
 	const sessionData: SessionData = {
 		header: sm.getHeader(),

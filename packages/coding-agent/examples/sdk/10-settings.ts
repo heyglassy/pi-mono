@@ -4,7 +4,7 @@
  * Override settings using SettingsManager.
  */
 
-import { createAgentSession, SessionManager, SettingsManager } from "@mariozechner/pi-coding-agent";
+import { createAgentSession, DefaultSessionManager, SettingsManager } from "@mariozechner/pi-coding-agent";
 
 const cwd = process.cwd();
 
@@ -21,7 +21,7 @@ settingsManager.applyOverrides({
 
 await createAgentSession({
 	settingsManager,
-	sessionManager: SessionManager.inMemory(),
+	sessionManager: DefaultSessionManager.inMemory(),
 });
 
 console.log("Session created with custom settings");
@@ -47,7 +47,7 @@ const inMemorySettings = SettingsManager.inMemory({
 
 await createAgentSession({
 	settingsManager: inMemorySettings,
-	sessionManager: SessionManager.inMemory(),
+	sessionManager: DefaultSessionManager.inMemory(),
 });
 
 console.log("Test session created with in-memory settings");

@@ -193,6 +193,7 @@ export {
 	CURRENT_SESSION_VERSION,
 	type CustomEntry,
 	type CustomMessageEntry,
+	DefaultSessionManager,
 	type FileEntry,
 	getLatestCompactionEntry,
 	type ModelChangeEntry,
@@ -205,7 +206,7 @@ export {
 	type SessionHeader,
 	type SessionInfo,
 	type SessionInfoEntry,
-	SessionManager,
+	type SessionManager,
 	type SessionMessageEntry,
 	type ThinkingLevelChangeEntry,
 } from "./core/session-manager.js";
@@ -230,7 +231,6 @@ export { createSyntheticSourceInfo } from "./core/source-info.js";
 export {
 	buildSessionSnapshot,
 	DefaultStateManager,
-	type Session,
 	SessionImportFileNotFoundError,
 	type SessionSnapshot,
 	type StateManager,

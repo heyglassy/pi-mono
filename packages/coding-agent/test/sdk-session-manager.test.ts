@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { getModel } from "@mariozechner/pi-ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAgentSession } from "../src/core/sdk.js";
-import { SessionManager } from "../src/core/session-manager.js";
+import { DefaultSessionManager } from "../src/core/session-manager.js";
 
 describe("createAgentSession session manager defaults", () => {
 	let tempDir: string;
@@ -50,7 +50,7 @@ describe("createAgentSession session manager defaults", () => {
 		const model = getModel("anthropic", "claude-sonnet-4-5");
 		expect(model).toBeTruthy();
 
-		const sessionManager = SessionManager.inMemory(cwd);
+		const sessionManager = DefaultSessionManager.inMemory(cwd);
 		const { session } = await createAgentSession({
 			cwd,
 			agentDir,
@@ -70,7 +70,7 @@ describe("createAgentSession session manager defaults", () => {
 
 		const sessionCwd = join(tempDir, "session-project");
 		mkdirSync(sessionCwd, { recursive: true });
-		const sessionManager = SessionManager.inMemory(sessionCwd);
+		const sessionManager = DefaultSessionManager.inMemory(sessionCwd);
 		const { session } = await createAgentSession({
 			agentDir,
 			model: model!,

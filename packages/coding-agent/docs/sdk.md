@@ -16,14 +16,14 @@ See [examples/sdk/](../examples/sdk/) for working examples from minimal to full 
 ## Quick Start
 
 ```typescript
-import { AuthStorage, createAgentSession, ModelRegistry, SessionManager } from "@mariozechner/pi-coding-agent";
+import { AuthStorage, createAgentSession, ModelRegistry, DefaultSessionManager } from "@mariozechner/pi-coding-agent";
 
 // Set up credential storage and model registry
 const authStorage = AuthStorage.create();
 const modelRegistry = ModelRegistry.create(authStorage);
 
 const { session } = await createAgentSession({
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   authStorage,
   modelRegistry,
 });
@@ -63,7 +63,7 @@ const { session } = await createAgentSession();
 const { session } = await createAgentSession({
   model: myModel,
   tools: [readTool, bashTool],
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
 });
 ```
 
@@ -130,8 +130,8 @@ import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
   createAgentSessionServices,
+  DefaultSessionManager,
   getAgentDir,
-  SessionManager,
 } from "@mariozechner/pi-coding-agent";
 
 const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -150,7 +150,7 @@ const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionMan
 const runtime = await createAgentSessionRuntime(createRuntime, {
   cwd: process.cwd(),
   agentDir: getAgentDir(),
-  sessionManager: SessionManager.create(process.cwd()),
+  sessionManager: DefaultSessionManager.create(process.cwd()),
 });
 ```
 
@@ -423,7 +423,7 @@ const authStorage = AuthStorage.create();
 const modelRegistry = ModelRegistry.create(authStorage);
 
 const { session } = await createAgentSession({
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   authStorage,
   modelRegistry,
 });
@@ -436,7 +436,7 @@ const customAuth = AuthStorage.create("/my/app/auth.json");
 const customRegistry = ModelRegistry.create(customAuth, "/my/app/models.json");
 
 const { session } = await createAgentSession({
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   authStorage: customAuth,
   modelRegistry: customRegistry,
 });
@@ -688,23 +688,23 @@ import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
   createAgentSessionServices,
+  DefaultSessionManager,
   getAgentDir,
-  SessionManager,
 } from "@mariozechner/pi-coding-agent";
 
 // In-memory (no persistence)
 const { session } = await createAgentSession({
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
 });
 
 // New persistent session
 const { session: persisted } = await createAgentSession({
-  sessionManager: SessionManager.create(process.cwd()),
+  sessionManager: DefaultSessionManager.create(process.cwd()),
 });
 
 // Continue most recent
 const { session: continued, modelFallbackMessage } = await createAgentSession({
-  sessionManager: SessionManager.continueRecent(process.cwd()),
+  sessionManager: DefaultSessionManager.continueRecent(process.cwd()),
 });
 if (modelFallbackMessage) {
   console.log("Note:", modelFallbackMessage);
@@ -712,12 +712,12 @@ if (modelFallbackMessage) {
 
 // Open specific file
 const { session: opened } = await createAgentSession({
-  sessionManager: SessionManager.open("/path/to/session.jsonl"),
+  sessionManager: DefaultSessionManager.open("/path/to/session.jsonl"),
 });
 
 // List sessions
-const currentProjectSessions = await SessionManager.list(process.cwd());
-const allSessions = await SessionManager.listAll(process.cwd());
+const currentProjectSessions = await DefaultSessionManager.list(process.cwd());
+const allSessions = await DefaultSessionManager.listAll();
 
 // Session replacement API for /new, /resume, /fork, /clone, and import flows.
 const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -736,7 +736,7 @@ const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionMan
 const runtime = await createAgentSessionRuntime(createRuntime, {
   cwd: process.cwd(),
   agentDir: getAgentDir(),
-  sessionManager: SessionManager.create(process.cwd()),
+  sessionManager: DefaultSessionManager.create(process.cwd()),
 });
 
 // Replace the active session with a fresh one
@@ -755,11 +755,11 @@ await runtime.fork("entry-id", { position: "at" });
 **SessionManager tree API:**
 
 ```typescript
-const sm = SessionManager.open("/path/to/session.jsonl");
+const sm = DefaultSessionManager.open("/path/to/session.jsonl");
 
 // Session listing
-const currentProjectSessions = await SessionManager.list(process.cwd());
-const allSessions = await SessionManager.listAll(process.cwd());
+const currentProjectSessions = await DefaultSessionManager.list(process.cwd());
+const allSessions = await DefaultSessionManager.listAll();
 
 // Tree traversal
 const entries = sm.getEntries();        // All entries (excludes header)
@@ -784,7 +784,7 @@ sm.createBranchedSession(leafId);       // Extract path to new file
 ### Settings Management
 
 ```typescript
-import { createAgentSession, SettingsManager, SessionManager } from "@mariozechner/pi-coding-agent";
+import { createAgentSession, SettingsManager, DefaultSessionManager } from "@mariozechner/pi-coding-agent";
 
 // Default: loads from files (global + project merged)
 const { session } = await createAgentSession({
@@ -802,7 +802,7 @@ const { session } = await createAgentSession({ settingsManager });
 // In-memory (no file I/O, for testing)
 const { session } = await createAgentSession({
   settingsManager: SettingsManager.inMemory({ compaction: { enabled: false } }),
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
 });
 
 // Custom directories
@@ -887,11 +887,11 @@ import {
   AuthStorage,
   bashTool,
   createAgentSession,
+  DefaultSessionManager,
   DefaultResourceLoader,
   defineTool,
   ModelRegistry,
   readTool,
-  SessionManager,
   SettingsManager,
 } from "@mariozechner/pi-coding-agent";
 
@@ -948,7 +948,7 @@ const { session } = await createAgentSession({
   customTools: [statusTool],
   resourceLoader: loader,
 
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   settingsManager,
 });
 
@@ -975,9 +975,9 @@ import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
   createAgentSessionServices,
+  DefaultSessionManager,
   getAgentDir,
   InteractiveMode,
-  SessionManager,
 } from "@mariozechner/pi-coding-agent";
 
 const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -991,7 +991,7 @@ const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionMan
 const runtime = await createAgentSessionRuntime(createRuntime, {
   cwd: process.cwd(),
   agentDir: getAgentDir(),
-  sessionManager: SessionManager.create(process.cwd()),
+  sessionManager: DefaultSessionManager.create(process.cwd()),
 });
 
 const mode = new InteractiveMode(runtime, {
@@ -1015,9 +1015,9 @@ import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
   createAgentSessionServices,
+  DefaultSessionManager,
   getAgentDir,
   runPrintMode,
-  SessionManager,
 } from "@mariozechner/pi-coding-agent";
 
 const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -1031,7 +1031,7 @@ const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionMan
 const runtime = await createAgentSessionRuntime(createRuntime, {
   cwd: process.cwd(),
   agentDir: getAgentDir(),
-  sessionManager: SessionManager.create(process.cwd()),
+  sessionManager: DefaultSessionManager.create(process.cwd()),
 });
 
 await runPrintMode(runtime, {
@@ -1052,9 +1052,9 @@ import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
   createAgentSessionServices,
+  DefaultSessionManager,
   getAgentDir,
   runRpcMode,
-  SessionManager,
 } from "@mariozechner/pi-coding-agent";
 
 const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionManager, sessionStartEvent }) => {
@@ -1068,7 +1068,7 @@ const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, sessionMan
 const runtime = await createAgentSessionRuntime(createRuntime, {
   cwd: process.cwd(),
   agentDir: getAgentDir(),
-  sessionManager: SessionManager.create(process.cwd()),
+  sessionManager: DefaultSessionManager.create(process.cwd()),
 });
 
 await runRpcMode(runtime);
@@ -1120,6 +1120,7 @@ createEventBus
 defineTool
 
 // Session management
+DefaultSessionManager
 SessionManager
 SettingsManager
 

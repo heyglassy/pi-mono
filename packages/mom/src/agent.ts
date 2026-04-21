@@ -5,11 +5,11 @@ import {
 	AuthStorage,
 	convertToLlm,
 	createExtensionRuntime,
+	DefaultSessionManager,
 	formatSkillsForPrompt,
 	loadSkillsFromDir,
 	ModelRegistry,
 	type ResourceLoader,
-	SessionManager,
 	type Skill,
 } from "@mariozechner/pi-coding-agent";
 import { existsSync, readFileSync } from "fs";
@@ -423,7 +423,7 @@ function createRunner(sandboxConfig: SandboxConfig, channelId: string, channelDi
 	// Create session manager and settings manager
 	// Use a fixed context.jsonl file per channel (not timestamped like coding-agent)
 	const contextFile = join(channelDir, "context.jsonl");
-	const sessionManager = SessionManager.open(contextFile, channelDir);
+	const sessionManager = DefaultSessionManager.open(contextFile, channelDir);
 	const settingsManager = createMomSettingsManager(join(channelDir, ".."));
 
 	// Create AuthStorage and ModelRegistry

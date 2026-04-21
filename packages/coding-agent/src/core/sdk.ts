@@ -11,9 +11,10 @@ import { ModelRegistry } from "./model-registry.js";
 import { findInitialModel } from "./model-resolver.js";
 import type { ResourceLoader } from "./resource-loader.js";
 import { DefaultResourceLoader } from "./resource-loader.js";
+import type { SessionManager } from "./session-manager.js";
 import { getDefaultSessionDir } from "./session-manager.js";
 import { SettingsManager } from "./settings-manager.js";
-import { DefaultStateManager, type Session, type StateManager } from "./state-manager.js";
+import { DefaultStateManager, type StateManager } from "./state-manager.js";
 import { isInstallTelemetryEnabled } from "./telemetry.js";
 import { time } from "./timings.js";
 import {
@@ -65,7 +66,7 @@ export interface CreateAgentSessionOptions {
 	/** State manager. When omitted, DefaultStateManager is used. */
 	stateManager?: StateManager;
 	/** Session manager. Default: stateManager.createSession(cwd) */
-	sessionManager?: Session;
+	sessionManager?: SessionManager;
 
 	/** Settings manager. Default: SettingsManager.create(cwd, agentDir) */
 	settingsManager?: SettingsManager;
@@ -167,7 +168,7 @@ function getOpenRouterAttributionHeaders(
  *   model: myModel,
  *   tools: [readTool, bashTool],
  *   resourceLoader: loader,
- *   sessionManager: SessionManager.inMemory(),
+ *   sessionManager: DefaultSessionManager.inMemory(),
  * });
  * ```
  */

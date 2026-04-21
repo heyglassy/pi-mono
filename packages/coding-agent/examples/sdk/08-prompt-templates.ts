@@ -8,9 +8,9 @@ import {
 	createAgentSession,
 	createSyntheticSourceInfo,
 	DefaultResourceLoader,
+	DefaultSessionManager,
 	getAgentDir,
 	type PromptTemplate,
-	SessionManager,
 } from "@mariozechner/pi-coding-agent";
 
 // Define custom templates
@@ -45,7 +45,7 @@ for (const template of discovered) {
 
 await createAgentSession({
 	resourceLoader: loader,
-	sessionManager: SessionManager.inMemory(),
+	sessionManager: DefaultSessionManager.inMemory(),
 });
 
 console.log(`Session created with ${discovered.length + 1} prompt templates`);

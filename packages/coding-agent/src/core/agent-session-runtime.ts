@@ -4,7 +4,8 @@ import type { AgentSessionRuntimeDiagnostic, AgentSessionServices } from "./agen
 import type { SessionShutdownEvent, SessionStartEvent } from "./extensions/index.js";
 import { emitSessionShutdownEvent } from "./extensions/runner.js";
 import type { CreateAgentSessionResult } from "./sdk.js";
-import { DefaultStateManager, type Session, type StateManager } from "./state-manager.js";
+import type { SessionManager } from "./session-manager.js";
+import { DefaultStateManager, type StateManager } from "./state-manager.js";
 
 /**
  * Result returned by runtime creation.
@@ -27,7 +28,7 @@ export interface CreateAgentSessionRuntimeResult extends CreateAgentSessionResul
 export type CreateAgentSessionRuntimeFactory = (options: {
 	cwd: string;
 	agentDir: string;
-	sessionManager: Session;
+	sessionManager: SessionManager;
 	sessionStartEvent?: SessionStartEvent;
 }) => Promise<CreateAgentSessionRuntimeResult>;
 
@@ -142,7 +143,7 @@ export class AgentSessionRuntime {
 
 	async newSession(options?: {
 		parentSession?: string;
-		setup?: (sessionManager: Session) => Promise<void>;
+		setup?: (sessionManager: SessionManager) => Promise<void>;
 	}): Promise<{ cancelled: boolean }> {
 		const beforeResult = await this.emitBeforeSwitch("new");
 		if (beforeResult.cancelled) {
@@ -254,7 +255,7 @@ export async function createAgentSessionRuntime(
 	options: {
 		cwd: string;
 		agentDir: string;
-		sessionManager: Session;
+		sessionManager: SessionManager;
 		stateManager?: StateManager;
 		sessionStartEvent?: SessionStartEvent;
 	},

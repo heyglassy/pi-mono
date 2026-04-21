@@ -181,6 +181,50 @@ export interface SessionInfo {
 	allMessagesText: string;
 }
 
+export interface SessionManager {
+	setSessionFile(sessionFile: string): void;
+	newSession(options?: NewSessionOptions): string | undefined;
+	isPersisted(): boolean;
+	getCwd(): string;
+	getSessionDir(): string;
+	getSessionId(): string;
+	getSessionFile(): string | undefined;
+	appendMessage(message: Message | CustomMessage | BashExecutionMessage): string;
+	appendThinkingLevelChange(thinkingLevel: string): string;
+	appendModelChange(provider: string, modelId: string): string;
+	appendCompaction<T = unknown>(
+		summary: string,
+		firstKeptEntryId: string,
+		tokensBefore: number,
+		details?: T,
+		fromHook?: boolean,
+	): string;
+	appendCustomEntry(customType: string, data?: unknown): string;
+	appendSessionInfo(name: string): string;
+	getSessionName(): string | undefined;
+	appendCustomMessageEntry<T = unknown>(
+		customType: string,
+		content: string | (TextContent | ImageContent)[],
+		display: boolean,
+		details?: T,
+	): string;
+	getLeafId(): string | null;
+	getLeafEntry(): SessionEntry | undefined;
+	getEntry(id: string): SessionEntry | undefined;
+	getChildren(parentId: string): SessionEntry[];
+	getLabel(id: string): string | undefined;
+	appendLabelChange(targetId: string, label: string | undefined): string;
+	getBranch(fromId?: string): SessionEntry[];
+	buildSessionContext(): SessionContext;
+	getHeader(): SessionHeader | null;
+	getEntries(): SessionEntry[];
+	getTree(): SessionTreeNode[];
+	branch(branchFromId: string): void;
+	resetLeaf(): void;
+	branchWithSummary(branchFromId: string | null, summary: string, details?: unknown, fromHook?: boolean): string;
+	createBranchedSession(leafId: string): string | undefined;
+}
+
 export type ReadonlySessionManager = Pick<
 	SessionManager,
 	| "getCwd"
@@ -666,7 +710,7 @@ async function listSessionsFromDir(
  * Use buildSessionContext() to get the resolved message list for the LLM, which
  * handles compaction summaries and follows the path from root to current leaf.
  */
-export class SessionManager {
+export class DefaultSessionManager implements SessionManager {
 	private sessionId: string = "";
 	private sessionFile: string | undefined;
 	private sessionDir: string;
@@ -1266,9 +1310,9 @@ export class SessionManager {
 	 * @param cwd Working directory (stored in session header)
 	 * @param sessionDir Optional session directory. If omitted, uses default (~/.pi/agent/sessions/<encoded-cwd>/).
 	 */
-	static create(cwd: string, sessionDir?: string): SessionManager {
+	static create(cwd: string, sessionDir?: string): DefaultSessionManager {
 		const dir = sessionDir ?? getDefaultSessionDir(cwd);
-		return new SessionManager(cwd, dir, undefined, true);
+		return new DefaultSessionManager(cwd, dir, undefined, true);
 	}
 
 	/**
@@ -1277,14 +1321,14 @@ export class SessionManager {
 	 * @param sessionDir Optional session directory for /new or /branch. If omitted, derives from file's parent.
 	 * @param cwdOverride Optional cwd override instead of the session header cwd.
 	 */
-	static open(path: string, sessionDir?: string, cwdOverride?: string): SessionManager {
+	static open(path: string, sessionDir?: string, cwdOverride?: string): DefaultSessionManager {
 		// Extract cwd from session header if possible, otherwise use process.cwd()
 		const entries = loadEntriesFromFile(path);
 		const header = entries.find((e) => e.type === "session") as SessionHeader | undefined;
 		const cwd = cwdOverride ?? header?.cwd ?? process.cwd();
 		// If no sessionDir provided, derive from file's parent directory
 		const dir = sessionDir ?? resolve(path, "..");
-		return new SessionManager(cwd, dir, path, true);
+		return new DefaultSessionManager(cwd, dir, path, true);
 	}
 
 	/**
@@ -1292,18 +1336,18 @@ export class SessionManager {
 	 * @param cwd Working directory
 	 * @param sessionDir Optional session directory. If omitted, uses default (~/.pi/agent/sessions/<encoded-cwd>/).
 	 */
-	static continueRecent(cwd: string, sessionDir?: string): SessionManager {
+	static continueRecent(cwd: string, sessionDir?: string): DefaultSessionManager {
 		const dir = sessionDir ?? getDefaultSessionDir(cwd);
 		const mostRecent = findMostRecentSession(dir);
 		if (mostRecent) {
-			return new SessionManager(cwd, dir, mostRecent, true);
+			return new DefaultSessionManager(cwd, dir, mostRecent, true);
 		}
-		return new SessionManager(cwd, dir, undefined, true);
+		return new DefaultSessionManager(cwd, dir, undefined, true);
 	}
 
 	/** Create an in-memory session (no file persistence) */
-	static inMemory(cwd: string = process.cwd()): SessionManager {
-		return new SessionManager(cwd, "", undefined, false);
+	static inMemory(cwd: string = process.cwd()): DefaultSessionManager {
+		return new DefaultSessionManager(cwd, "", undefined, false);
 	}
 
 	/**
@@ -1313,7 +1357,7 @@ export class SessionManager {
 	 * @param targetCwd Target working directory (where the new session will be stored)
 	 * @param sessionDir Optional session directory. If omitted, uses default for targetCwd.
 	 */
-	static forkFrom(sourcePath: string, targetCwd: string, sessionDir?: string): SessionManager {
+	static forkFrom(sourcePath: string, targetCwd: string, sessionDir?: string): DefaultSessionManager {
 		const sourceEntries = loadEntriesFromFile(sourcePath);
 		if (sourceEntries.length === 0) {
 			throw new Error(`Cannot fork: source session file is empty or invalid: ${sourcePath}`);
@@ -1353,7 +1397,7 @@ export class SessionManager {
 			}
 		}
 
-		return new SessionManager(targetCwd, dir, newSessionFile, true);
+		return new DefaultSessionManager(targetCwd, dir, newSessionFile, true);
 	}
 
 	/**

@@ -36,9 +36,9 @@ import { getModel } from "@mariozechner/pi-ai";
 import {
   AuthStorage,
   createAgentSession,
+  DefaultSessionManager,
   DefaultResourceLoader,
   ModelRegistry,
-  SessionManager,
   SettingsManager,
   codingTools,
   readOnlyTools,
@@ -68,7 +68,7 @@ const { session } = await createAgentSession({ tools: readOnlyTools, authStorage
 
 // In-memory
 const { session } = await createAgentSession({
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   authStorage,
   modelRegistry,
 });
@@ -94,7 +94,7 @@ const { session } = await createAgentSession({
   resourceLoader,
   tools: [readTool, bashTool],
   customTools: [{ tool: myTool }],
-  sessionManager: SessionManager.inMemory(),
+  sessionManager: DefaultSessionManager.inMemory(),
   settingsManager: SettingsManager.inMemory(),
 });
 
@@ -120,7 +120,7 @@ await session.prompt("Hello");
 | `tools` | `codingTools` | Built-in tools |
 | `customTools` | `[]` | Additional tool definitions |
 | `resourceLoader` | DefaultResourceLoader | Resource loader for extensions, skills, prompts, themes |
-| `sessionManager` | `SessionManager.create(cwd)` | Persistence |
+| `sessionManager` | `DefaultSessionManager.create(cwd)` | Persistence |
 | `settingsManager` | `SettingsManager.create(cwd, agentDir)` | Settings overrides |
 
 ## Events

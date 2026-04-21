@@ -75,3 +75,11 @@ export {
 	type WorkingIndicatorOptions,
 } from "./extensions/index.js";
 export { createSyntheticSourceInfo } from "./source-info.js";
+export {
+	buildSessionSnapshot,
+	DefaultStateManager,
+	type Session,
+	SessionImportFileNotFoundError,
+	type SessionSnapshot,
+	type StateManager,
+} from "./state-manager.js";

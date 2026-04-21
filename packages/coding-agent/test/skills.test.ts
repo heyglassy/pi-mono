@@ -13,6 +13,7 @@ function createTestSkill(options: {
 	description: string;
 	filePath: string;
 	baseDir: string;
+	body?: string;
 	disableModelInvocation?: boolean;
 	source?: string;
 }): Skill {
@@ -21,6 +22,7 @@ function createTestSkill(options: {
 		description: options.description,
 		filePath: options.filePath,
 		baseDir: options.baseDir,
+		body: options.body ?? options.description,
 		sourceInfo: createSyntheticSourceInfo(options.filePath, { source: options.source ?? "test" }),
 		disableModelInvocation: options.disableModelInvocation ?? false,
 	};

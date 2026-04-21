@@ -6,12 +6,20 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import type { AgentEvent, AgentMessage, ThinkingLevel } from "@mariozechner/pi-agent-core";
-import type { ImageContent } from "@mariozechner/pi-ai";
+import type { ImageContent, Transport } from "@mariozechner/pi-ai";
 import type { SessionStats } from "../../core/agent-session.js";
 import type { BashResult } from "../../core/bash-executor.js";
 import type { CompactionResult } from "../../core/compaction/index.js";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.js";
-import type { RpcCommand, RpcResponse, RpcSessionState, RpcSlashCommand } from "./rpc-types.js";
+import type {
+	RpcAuthState,
+	RpcCommand,
+	RpcInteractiveBootstrap,
+	RpcQueueState,
+	RpcResponse,
+	RpcSessionState,
+	RpcSlashCommand,
+} from "./rpc-types.js";
 
 // ============================================================================
 // Types
@@ -207,12 +215,50 @@ export class RpcClient {
 		return this.getData(response);
 	}
 
+	async getInteractiveBootstrap(): Promise<RpcInteractiveBootstrap> {
+		const response = await this.send({ type: "get_interactive_bootstrap" });
+		return this.getData(response);
+	}
+
+	async listSessions(
+		scope: "current" | "all" = "all",
+	): Promise<Array<{ path: string; id: string; cwd: string; name?: string }>> {
+		const response = await this.send({ type: "list_sessions", scope });
+		return this.getData<{ sessions: Array<{ path: string; id: string; cwd: string; name?: string }> }>(response)
+			.sessions;
+	}
+
+	async getQueueMessages(): Promise<RpcQueueState> {
+		const response = await this.send({ type: "get_queue_messages" });
+		return this.getData(response);
+	}
+
+	async clearQueue(): Promise<RpcQueueState> {
+		const response = await this.send({ type: "clear_queue" });
+		return this.getData(response);
+	}
+
+	async getAuthState(): Promise<RpcAuthState> {
+		const response = await this.send({ type: "get_auth_state" });
+		return this.getData(response);
+	}
+
 	/**
 	 * Set model by provider and ID.
 	 */
 	async setModel(provider: string, modelId: string): Promise<{ provider: string; id: string }> {
 		const response = await this.send({ type: "set_model", provider, modelId });
 		return this.getData(response);
+	}
+
+	async setTransport(transport: Transport): Promise<void> {
+		await this.send({ type: "set_transport", transport });
+	}
+
+	async setScopedModels(
+		scopedModels: Array<{ provider: string; modelId: string; thinkingLevel?: ThinkingLevel }>,
+	): Promise<void> {
+		await this.send({ type: "set_scoped_models", scopedModels });
 	}
 
 	/**
@@ -324,12 +370,21 @@ export class RpcClient {
 		return this.getData(response);
 	}
 
+	async exportJsonl(outputPath?: string): Promise<{ path: string }> {
+		const response = await this.send({ type: "export_jsonl", outputPath });
+		return this.getData(response);
+	}
+
+	async reload(): Promise<void> {
+		await this.send({ type: "reload" });
+	}
+
 	/**
 	 * Switch to a different session file.
 	 * @returns Object with `cancelled: true` if an extension cancelled the switch
 	 */
-	async switchSession(sessionPath: string): Promise<{ cancelled: boolean }> {
-		const response = await this.send({ type: "switch_session", sessionPath });
+	async switchSession(sessionPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
+		const response = await this.send({ type: "switch_session", sessionPath, cwdOverride });
 		return this.getData(response);
 	}
 
@@ -349,6 +404,27 @@ export class RpcClient {
 	async clone(): Promise<{ cancelled: boolean }> {
 		const response = await this.send({ type: "clone" });
 		return this.getData(response);
+	}
+
+	async navigateTree(
+		targetId: string,
+		options?: {
+			summarize?: boolean;
+			customInstructions?: string;
+			replaceInstructions?: boolean;
+			label?: string;
+		},
+	): Promise<{ cancelled: boolean }> {
+		const response = await this.send({ type: "navigate_tree", targetId, ...options });
+		return this.getData(response);
+	}
+
+	async setLabel(entryId: string, label?: string): Promise<void> {
+		await this.send({ type: "set_label", entryId, label });
+	}
+
+	async renameSession(sessionPath: string, name: string): Promise<void> {
+		await this.send({ type: "rename_session", sessionPath, name });
 	}
 
 	/**
@@ -372,6 +448,11 @@ export class RpcClient {
 	 */
 	async setSessionName(name: string): Promise<void> {
 		await this.send({ type: "set_session_name", name });
+	}
+
+	async importJsonl(inputPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
+		const response = await this.send({ type: "import_jsonl", inputPath, cwdOverride });
+		return this.getData(response);
 	}
 
 	/**

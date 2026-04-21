@@ -20,13 +20,18 @@ import type {
 	WorkingIndicatorOptions,
 } from "../../core/extensions/index.js";
 import { takeOverStdout, writeRawStdout } from "../../core/output-guard.js";
+import type { SessionInfo } from "../../core/session-manager.js";
+import { buildSessionSnapshot } from "../../core/state-manager.js";
 import { killTrackedDetachedChildren } from "../../utils/shell.js";
 import { type Theme, theme } from "../interactive/theme/theme.js";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.js";
 import type {
+	RpcAuthState,
 	RpcCommand,
 	RpcExtensionUIRequest,
 	RpcExtensionUIResponse,
+	RpcInteractiveBootstrap,
+	RpcQueueState,
 	RpcResponse,
 	RpcSessionState,
 	RpcSlashCommand,
@@ -34,12 +39,91 @@ import type {
 
 // Re-export types for consumers
 export type {
+	RpcAuthState,
 	RpcCommand,
 	RpcExtensionUIRequest,
 	RpcExtensionUIResponse,
+	RpcInteractiveBootstrap,
+	RpcQueueState,
 	RpcResponse,
 	RpcSessionState,
 } from "./rpc-types.js";
+
+function buildSessionState(session: AgentSessionRuntime["session"]): RpcSessionState {
+	return {
+		model: session.model,
+		cwd: session.sessionManager.getCwd(),
+		thinkingLevel: session.thinkingLevel,
+		isStreaming: session.isStreaming,
+		isCompacting: session.isCompacting,
+		steeringMode: session.steeringMode,
+		followUpMode: session.followUpMode,
+		sessionFile: session.sessionFile,
+		sessionId: session.sessionId,
+		sessionName: session.sessionName,
+		autoCompactionEnabled: session.autoCompactionEnabled,
+		messageCount: session.messages.length,
+		pendingMessageCount: session.pendingMessageCount,
+		scopedModels: [...session.scopedModels],
+		contextUsage: session.getContextUsage?.() ?? null,
+	};
+}
+
+function buildQueuedMessages(session: AgentSessionRuntime["session"]): RpcQueueState {
+	return {
+		steering: session.getSteeringMessages(),
+		followUp: session.getFollowUpMessages(),
+	};
+}
+
+function buildAuthState(session: AgentSessionRuntime["session"]): RpcAuthState {
+	const providers = session.modelRegistry.authStorage.getOAuthProviders().map((provider) => ({
+		id: provider.id,
+		name: provider.name,
+		usesCallbackServer: provider.usesCallbackServer,
+	}));
+	const credentials: RpcAuthState["credentials"] = {};
+	for (const providerId of session.modelRegistry.authStorage.list()) {
+		const credential = session.modelRegistry.authStorage.get(providerId);
+		if (credential) {
+			credentials[providerId] = { type: credential.type };
+		}
+	}
+	return { providers, credentials };
+}
+
+function listSessions(
+	stateManager: AgentSessionRuntime["services"]["stateManager"],
+	session: AgentSessionRuntime["session"],
+	scope: "current" | "all",
+): Promise<SessionInfo[]> {
+	return stateManager.listSessions({
+		scope,
+		cwd: session.sessionManager.getCwd(),
+		sessionDir: session.sessionManager.getSessionDir(),
+	});
+}
+
+async function renameSession(
+	stateManager: AgentSessionRuntime["services"]["stateManager"],
+	session: AgentSessionRuntime["session"],
+	sessionPath: string,
+	name: string,
+): Promise<void> {
+	const targetPath = sessionPath.trim();
+	const nextName = name.trim();
+	if (!targetPath) {
+		throw new Error("Session path cannot be empty");
+	}
+	if (!nextName) {
+		throw new Error("Session name cannot be empty");
+	}
+	if (session.sessionFile === targetPath) {
+		session.setSessionName(nextName);
+		return;
+	}
+	await stateManager.renameSession(targetPath, nextName);
+}
 
 /**
  * Run in RPC mode.
@@ -48,6 +132,7 @@ export type {
 export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<never> {
 	takeOverStdout();
 	let session = runtimeHost.session;
+	const { stateManager } = runtimeHost.services;
 	let unsubscribe: (() => void) | undefined;
 
 	const output = (obj: RpcResponse | RpcExtensionUIRequest | object) => {
@@ -425,21 +510,84 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_state": {
-				const state: RpcSessionState = {
-					model: session.model,
-					thinkingLevel: session.thinkingLevel,
-					isStreaming: session.isStreaming,
-					isCompacting: session.isCompacting,
-					steeringMode: session.steeringMode,
-					followUpMode: session.followUpMode,
-					sessionFile: session.sessionFile,
-					sessionId: session.sessionId,
-					sessionName: session.sessionName,
-					autoCompactionEnabled: session.autoCompactionEnabled,
-					messageCount: session.messages.length,
-					pendingMessageCount: session.pendingMessageCount,
+				return success(id, "get_state", buildSessionState(session));
+			}
+
+			case "get_interactive_bootstrap": {
+				const models = await session.modelRegistry.getAvailable();
+				const commands: RpcSlashCommand[] = [];
+
+				for (const command of session.extensionRunner.getRegisteredCommands()) {
+					commands.push({
+						name: command.invocationName,
+						description: command.description,
+						source: "extension",
+						sourceInfo: command.sourceInfo,
+					});
+				}
+
+				for (const template of session.promptTemplates) {
+					commands.push({
+						name: template.name,
+						description: template.description,
+						source: "prompt",
+						sourceInfo: template.sourceInfo,
+					});
+				}
+
+				for (const skill of session.resourceLoader.getSkills().skills) {
+					commands.push({
+						name: `skill:${skill.name}`,
+						description: skill.description,
+						source: "skill",
+						sourceInfo: skill.sourceInfo,
+						body: skill.body,
+					});
+				}
+
+				const bootstrap: RpcInteractiveBootstrap = {
+					state: buildSessionState(session),
+					sessionSnapshot: buildSessionSnapshot(session),
+					messages: session.messages,
+					commands,
+					models,
+					availableThinkingLevels: session.getAvailableThinkingLevels(),
+					queue: buildQueuedMessages(session),
+					auth: buildAuthState(session),
+					capabilities: {
+						sessionSelection: true,
+						modelSelection: true,
+						thinkingSelection: true,
+						forkSelection: true,
+						treeNavigation: true,
+						labelEditing: true,
+						sessionRename: true,
+						resumeWithCwdOverride: true,
+						extensionWidgets: true,
+					},
 				};
-				return success(id, "get_state", state);
+				return success(id, "get_interactive_bootstrap", bootstrap);
+			}
+
+			case "list_sessions": {
+				const sessions = await listSessions(stateManager, session, command.scope ?? "all");
+				return success(id, "list_sessions", { sessions });
+			}
+
+			case "set_editor_state": {
+				return success(id, "set_editor_state");
+			}
+
+			case "get_queue_messages": {
+				return success(id, "get_queue_messages", buildQueuedMessages(session));
+			}
+
+			case "clear_queue": {
+				return success(id, "clear_queue", session.clearQueue());
+			}
+
+			case "get_auth_state": {
+				return success(id, "get_auth_state", buildAuthState(session));
 			}
 
 			// =================================================================
@@ -454,6 +602,33 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				}
 				await session.setModel(model);
 				return success(id, "set_model", model);
+			}
+
+			case "set_transport": {
+				session.agent.transport = command.transport;
+				return success(id, "set_transport");
+			}
+
+			case "set_scoped_models": {
+				const availableModels = await session.modelRegistry.getAvailable();
+				const scopedModels: Array<{
+					model: (typeof availableModels)[number];
+					thinkingLevel?: (typeof command.scopedModels)[number]["thinkingLevel"];
+				}> = [];
+				for (const scopedModel of command.scopedModels) {
+					const model = availableModels.find(
+						(candidate) => candidate.provider === scopedModel.provider && candidate.id === scopedModel.modelId,
+					);
+					if (!model) {
+						continue;
+					}
+					scopedModels.push({
+						model,
+						thinkingLevel: scopedModel.thinkingLevel,
+					});
+				}
+				session.setScopedModels(scopedModels);
+				return success(id, "set_scoped_models");
 			}
 
 			case "cycle_model": {
@@ -556,8 +731,19 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				return success(id, "export_html", { path });
 			}
 
+			case "export_jsonl": {
+				const path = session.exportToJsonl(command.outputPath);
+				return success(id, "export_jsonl", { path });
+			}
+
+			case "reload": {
+				await session.reload();
+				await rebindSession();
+				return success(id, "reload");
+			}
+
 			case "switch_session": {
-				const result = await runtimeHost.switchSession(command.sessionPath);
+				const result = await runtimeHost.switchSession(command.sessionPath, command.cwdOverride);
 				if (!result.cancelled) {
 					await rebindSession();
 				}
@@ -584,6 +770,26 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				return success(id, "clone", { cancelled: result.cancelled });
 			}
 
+			case "navigate_tree": {
+				const result = await session.navigateTree(command.targetId, {
+					summarize: command.summarize,
+					customInstructions: command.customInstructions,
+					replaceInstructions: command.replaceInstructions,
+					label: command.label,
+				});
+				return success(id, "navigate_tree", result);
+			}
+
+			case "set_label": {
+				session.sessionManager.appendLabelChange(command.entryId, command.label);
+				return success(id, "set_label");
+			}
+
+			case "rename_session": {
+				await renameSession(stateManager, session, command.sessionPath, command.name);
+				return success(id, "rename_session");
+			}
+
 			case "get_fork_messages": {
 				const messages = session.getUserMessagesForForking();
 				return success(id, "get_fork_messages", { messages });
@@ -601,6 +807,14 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				}
 				session.setSessionName(name);
 				return success(id, "set_session_name");
+			}
+
+			case "import_jsonl": {
+				const result = await runtimeHost.importFromJsonl(command.inputPath, command.cwdOverride);
+				if (!result.cancelled) {
+					await rebindSession();
+				}
+				return success(id, "import_jsonl", result);
 			}
 
 			// =================================================================

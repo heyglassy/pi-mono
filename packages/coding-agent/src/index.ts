@@ -227,6 +227,14 @@ export {
 	type SkillFrontmatter,
 } from "./core/skills.js";
 export { createSyntheticSourceInfo } from "./core/source-info.js";
+export {
+	buildSessionSnapshot,
+	DefaultStateManager,
+	type Session,
+	SessionImportFileNotFoundError,
+	type SessionSnapshot,
+	type StateManager,
+} from "./core/state-manager.js";
 // Tools
 export {
 	type BashOperations,

@@ -6,11 +6,14 @@
  */
 
 import type { AgentMessage, ThinkingLevel } from "@mariozechner/pi-agent-core";
-import type { ImageContent, Model } from "@mariozechner/pi-ai";
+import type { ImageContent, Model, Transport } from "@mariozechner/pi-ai";
 import type { SessionStats } from "../../core/agent-session.js";
 import type { BashResult } from "../../core/bash-executor.js";
 import type { CompactionResult } from "../../core/compaction/index.js";
+import type { ContextUsage } from "../../core/extensions/index.js";
+import type { SessionInfo } from "../../core/session-manager.js";
 import type { SourceInfo } from "../../core/source-info.js";
+import type { SessionSnapshot } from "../../core/state-manager.js";
 
 // ============================================================================
 // RPC Commands (stdin)
@@ -26,9 +29,23 @@ export type RpcCommand =
 
 	// State
 	| { id?: string; type: "get_state" }
+	| { id?: string; type: "get_interactive_bootstrap" }
+	| { id?: string; type: "list_sessions"; scope?: "current" | "all" }
+	| { id?: string; type: "set_editor_state"; text?: string }
+	| { id?: string; type: "get_queue_messages" }
+	| { id?: string; type: "clear_queue" }
+	| { id?: string; type: "get_auth_state" }
+	| { id?: string; type: "login_oauth"; providerId: string }
+	| { id?: string; type: "logout_oauth"; providerId: string }
 
 	// Model
 	| { id?: string; type: "set_model"; provider: string; modelId: string }
+	| { id?: string; type: "set_transport"; transport: Transport }
+	| {
+			id?: string;
+			type: "set_scoped_models";
+			scopedModels: Array<{ provider: string; modelId: string; thinkingLevel?: ThinkingLevel }>;
+	  }
 	| { id?: string; type: "cycle_model" }
 	| { id?: string; type: "get_available_models" }
 
@@ -55,12 +72,26 @@ export type RpcCommand =
 	// Session
 	| { id?: string; type: "get_session_stats" }
 	| { id?: string; type: "export_html"; outputPath?: string }
-	| { id?: string; type: "switch_session"; sessionPath: string }
+	| { id?: string; type: "export_jsonl"; outputPath?: string }
+	| { id?: string; type: "reload" }
+	| { id?: string; type: "switch_session"; sessionPath: string; cwdOverride?: string }
 	| { id?: string; type: "fork"; entryId: string }
 	| { id?: string; type: "clone" }
+	| {
+			id?: string;
+			type: "navigate_tree";
+			targetId: string;
+			summarize?: boolean;
+			customInstructions?: string;
+			replaceInstructions?: boolean;
+			label?: string;
+	  }
+	| { id?: string; type: "set_label"; entryId: string; label?: string }
+	| { id?: string; type: "rename_session"; sessionPath: string; name: string }
 	| { id?: string; type: "get_fork_messages" }
 	| { id?: string; type: "get_last_assistant_text" }
 	| { id?: string; type: "set_session_name"; name: string }
+	| { id?: string; type: "import_jsonl"; inputPath: string; cwdOverride?: string }
 
 	// Messages
 	| { id?: string; type: "get_messages" }
@@ -82,6 +113,8 @@ export interface RpcSlashCommand {
 	source: "extension" | "prompt" | "skill";
 	/** Source metadata for the owning resource */
 	sourceInfo: SourceInfo;
+	/** Inline skill body when exposed through interactive bootstrap */
+	body?: string;
 }
 
 // ============================================================================
@@ -90,6 +123,7 @@ export interface RpcSlashCommand {
 
 export interface RpcSessionState {
 	model?: Model<any>;
+	cwd: string;
 	thinkingLevel: ThinkingLevel;
 	isStreaming: boolean;
 	isCompacting: boolean;
@@ -101,6 +135,40 @@ export interface RpcSessionState {
 	autoCompactionEnabled: boolean;
 	messageCount: number;
 	pendingMessageCount: number;
+	scopedModels: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
+	contextUsage: ContextUsage | null;
+}
+
+export interface RpcQueueState {
+	steering: readonly string[];
+	followUp: readonly string[];
+}
+
+export interface RpcAuthState {
+	providers: Array<{ id: string; name: string; usesCallbackServer?: boolean }>;
+	credentials: Record<string, { type: string }>;
+}
+
+export interface RpcInteractiveBootstrap {
+	state: RpcSessionState;
+	sessionSnapshot: SessionSnapshot;
+	messages: AgentMessage[];
+	commands: RpcSlashCommand[];
+	models: Model<any>[];
+	availableThinkingLevels: ThinkingLevel[];
+	queue: RpcQueueState;
+	auth: RpcAuthState;
+	capabilities: {
+		sessionSelection: boolean;
+		modelSelection: boolean;
+		thinkingSelection: boolean;
+		forkSelection: boolean;
+		treeNavigation: boolean;
+		labelEditing: boolean;
+		sessionRename: boolean;
+		resumeWithCwdOverride: boolean;
+		extensionWidgets: boolean;
+	};
 }
 
 // ============================================================================
@@ -118,6 +186,20 @@ export type RpcResponse =
 
 	// State
 	| { id?: string; type: "response"; command: "get_state"; success: true; data: RpcSessionState }
+	| {
+			id?: string;
+			type: "response";
+			command: "get_interactive_bootstrap";
+			success: true;
+			data: RpcInteractiveBootstrap;
+	  }
+	| { id?: string; type: "response"; command: "list_sessions"; success: true; data: { sessions: SessionInfo[] } }
+	| { id?: string; type: "response"; command: "set_editor_state"; success: true }
+	| { id?: string; type: "response"; command: "get_queue_messages"; success: true; data: RpcQueueState }
+	| { id?: string; type: "response"; command: "clear_queue"; success: true; data: RpcQueueState }
+	| { id?: string; type: "response"; command: "get_auth_state"; success: true; data: RpcAuthState }
+	| { id?: string; type: "response"; command: "login_oauth"; success: true; data: RpcAuthState }
+	| { id?: string; type: "response"; command: "logout_oauth"; success: true; data: RpcAuthState }
 
 	// Model
 	| {
@@ -127,6 +209,8 @@ export type RpcResponse =
 			success: true;
 			data: Model<any>;
 	  }
+	| { id?: string; type: "response"; command: "set_transport"; success: true }
+	| { id?: string; type: "response"; command: "set_scoped_models"; success: true }
 	| {
 			id?: string;
 			type: "response";
@@ -171,9 +255,14 @@ export type RpcResponse =
 	// Session
 	| { id?: string; type: "response"; command: "get_session_stats"; success: true; data: SessionStats }
 	| { id?: string; type: "response"; command: "export_html"; success: true; data: { path: string } }
+	| { id?: string; type: "response"; command: "export_jsonl"; success: true; data: { path: string } }
+	| { id?: string; type: "response"; command: "reload"; success: true }
 	| { id?: string; type: "response"; command: "switch_session"; success: true; data: { cancelled: boolean } }
 	| { id?: string; type: "response"; command: "fork"; success: true; data: { text: string; cancelled: boolean } }
 	| { id?: string; type: "response"; command: "clone"; success: true; data: { cancelled: boolean } }
+	| { id?: string; type: "response"; command: "navigate_tree"; success: true; data: { cancelled: boolean } }
+	| { id?: string; type: "response"; command: "set_label"; success: true }
+	| { id?: string; type: "response"; command: "rename_session"; success: true }
 	| {
 			id?: string;
 			type: "response";
@@ -189,6 +278,7 @@ export type RpcResponse =
 			data: { text: string | null };
 	  }
 	| { id?: string; type: "response"; command: "set_session_name"; success: true }
+	| { id?: string; type: "response"; command: "import_jsonl"; success: true; data: { cancelled: boolean } }
 
 	// Messages
 	| { id?: string; type: "response"; command: "get_messages"; success: true; data: { messages: AgentMessage[] } }

@@ -160,6 +160,7 @@ describe("AgentSession prompt characterization", () => {
 						filePath: skillPath,
 						disableModelInvocation: false,
 						baseDir: tempDir,
+						body: "Test skill body",
 						sourceInfo: createSyntheticSourceInfo(skillPath, {
 							source: "local",
 							scope: "project",

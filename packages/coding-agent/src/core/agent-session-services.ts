@@ -7,8 +7,8 @@ import type { SessionStartEvent, ToolDefinition } from "./extensions/index.js";
 import { ModelRegistry } from "./model-registry.js";
 import { DefaultResourceLoader, type DefaultResourceLoaderOptions, type ResourceLoader } from "./resource-loader.js";
 import { type CreateAgentSessionResult, createAgentSession } from "./sdk.js";
-import type { SessionManager } from "./session-manager.js";
 import { SettingsManager } from "./settings-manager.js";
+import { DefaultStateManager, type Session, type StateManager } from "./state-manager.js";
 
 /**
  * Non-fatal issues collected while creating services or sessions.
@@ -36,7 +36,9 @@ export interface CreateAgentSessionServicesOptions {
 	settingsManager?: SettingsManager;
 	modelRegistry?: ModelRegistry;
 	extensionFlagValues?: Map<string, boolean | string>;
+	resourceLoader?: ResourceLoader;
 	resourceLoaderOptions?: Omit<DefaultResourceLoaderOptions, "cwd" | "agentDir" | "settingsManager">;
+	stateManager?: StateManager;
 }
 
 /**
@@ -47,7 +49,7 @@ export interface CreateAgentSessionServicesOptions {
  */
 export interface CreateAgentSessionFromServicesOptions {
 	services: AgentSessionServices;
-	sessionManager: SessionManager;
+	sessionManager: Session;
 	sessionStartEvent?: SessionStartEvent;
 	model?: Model<any>;
 	thinkingLevel?: ThinkingLevel;
@@ -69,6 +71,7 @@ export interface AgentSessionServices {
 	settingsManager: SettingsManager;
 	modelRegistry: ModelRegistry;
 	resourceLoader: ResourceLoader;
+	stateManager: StateManager;
 	diagnostics: AgentSessionRuntimeDiagnostic[];
 }
 
@@ -133,13 +136,18 @@ export async function createAgentSessionServices(
 	const authStorage = options.authStorage ?? AuthStorage.create(join(agentDir, "auth.json"));
 	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
 	const modelRegistry = options.modelRegistry ?? ModelRegistry.create(authStorage, join(agentDir, "models.json"));
-	const resourceLoader = new DefaultResourceLoader({
-		...(options.resourceLoaderOptions ?? {}),
-		cwd,
-		agentDir,
-		settingsManager,
-	});
-	await resourceLoader.reload();
+	const resourceLoader =
+		options.resourceLoader ??
+		new DefaultResourceLoader({
+			...(options.resourceLoaderOptions ?? {}),
+			cwd,
+			agentDir,
+			settingsManager,
+		});
+	if (!options.resourceLoader) {
+		await resourceLoader.reload();
+	}
+	const stateManager = options.stateManager ?? new DefaultStateManager();
 
 	const diagnostics: AgentSessionRuntimeDiagnostic[] = [];
 	const extensionsResult = resourceLoader.getExtensions();
@@ -164,6 +172,7 @@ export async function createAgentSessionServices(
 		settingsManager,
 		modelRegistry,
 		resourceLoader,
+		stateManager,
 		diagnostics,
 	};
 }
@@ -185,6 +194,7 @@ export async function createAgentSessionFromServices(
 		settingsManager: options.services.settingsManager,
 		modelRegistry: options.services.modelRegistry,
 		resourceLoader: options.services.resourceLoader,
+		stateManager: options.services.stateManager,
 		sessionManager: options.sessionManager,
 		model: options.model,
 		thinkingLevel: options.thinkingLevel,

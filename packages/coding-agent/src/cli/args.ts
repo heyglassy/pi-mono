@@ -21,6 +21,9 @@ export interface Args {
 	help?: boolean;
 	version?: boolean;
 	mode?: Mode;
+	rpcListen?: string;
+	rpcWsListen?: string;
+	connect?: string;
 	noSession?: boolean;
 	session?: string;
 	fork?: string;
@@ -75,6 +78,12 @@ export function parseArgs(args: string[]): Args {
 			if (mode === "text" || mode === "json" || mode === "rpc") {
 				result.mode = mode;
 			}
+		} else if (arg === "--rpc-listen" && i + 1 < args.length) {
+			result.rpcListen = args[++i];
+		} else if (arg === "--rpc-ws-listen" && i + 1 < args.length) {
+			result.rpcWsListen = args[++i];
+		} else if (arg === "--connect" && i + 1 < args.length) {
+			result.connect = args[++i];
 		} else if (arg === "--continue" || arg === "-c") {
 			result.continue = true;
 		} else if (arg === "--resume" || arg === "-r") {
@@ -212,6 +221,9 @@ ${chalk.bold("Options:")}
   --system-prompt <text>         System prompt (default: coding assistant prompt)
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
   --mode <mode>                  Output mode: text (default), json, or rpc
+  --rpc-listen <endpoint>        Listen for socket RPC clients (Unix path or tcp://host:port)
+  --rpc-ws-listen <endpoint>     Listen for websocket RPC clients (port or host:port)
+  --connect <endpoint>           Attach the interactive TUI to a remote RPC server
   --print, -p                    Non-interactive mode: process prompt and exit
   --continue, -c                 Continue previous session
   --resume, -r                   Select a session to resume

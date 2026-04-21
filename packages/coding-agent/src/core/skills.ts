@@ -3,7 +3,7 @@ import ignore from "ignore";
 import { homedir } from "os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.js";
-import { parseFrontmatter } from "../utils/frontmatter.js";
+import { parseFrontmatter, stripFrontmatter } from "../utils/frontmatter.js";
 import type { ResourceDiagnostic } from "./diagnostics.js";
 import { createSyntheticSourceInfo, type SourceInfo } from "./source-info.js";
 
@@ -76,6 +76,7 @@ export interface Skill {
 	description: string;
 	filePath: string;
 	baseDir: string;
+	body: string;
 	sourceInfo: SourceInfo;
 	disableModelInvocation: boolean;
 }
@@ -287,6 +288,7 @@ function loadSkillFromFile(
 	try {
 		const rawContent = readFileSync(filePath, "utf-8");
 		const { frontmatter } = parseFrontmatter<SkillFrontmatter>(rawContent);
+		const body = stripFrontmatter(rawContent).trim();
 		const skillDir = dirname(filePath);
 		const parentDirName = basename(skillDir);
 
@@ -316,6 +318,7 @@ function loadSkillFromFile(
 				description: frontmatter.description,
 				filePath,
 				baseDir: skillDir,
+				body,
 				sourceInfo: createSkillSourceInfo(filePath, skillDir, source),
 				disableModelInvocation: frontmatter["disable-model-invocation"] === true,
 			},
